@@ -2,8 +2,8 @@
 import type * as THREE from "three";
 
 export type Work = "pick" | "chop" | "mine" | "build" | "tame" | "";
-export type Motion = { phase: number; move: number; t: number; id: number; work: Work; busy: number; wind: number; since: number; hold: number; flinch: number; armed: boolean };
-export const still = (id = 0): Motion => ({ phase: id, move: 0, t: 0, id, work: "", busy: 0, wind: 0, since: 9, hold: 0, flinch: 0, armed: false });
+export type Motion = { phase: number; move: number; t: number; id: number; work: Work; busy: number; wind: number; since: number; hold: number; flinch: number; armed: boolean; /** Sitting on a dinosaur. */ ride: number };
+export const still = (id = 0): Motion => ({ phase: id, move: 0, t: 0, id, work: "", busy: 0, wind: 0, since: 9, hold: 0, flinch: 0, armed: false, ride: 0 });
 type Bones = Record<string, THREE.Object3D>;
 const { sin, cos, max, min, floor, PI } = Math, soft = (a: number, b: number, x: number) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hash = (n: number) => { const x = sin(n * 127.1) * 43758.5453; return x - floor(x); };
@@ -28,6 +28,7 @@ export function posePerson(b: Bones, m: Motion) {
   const free = 1 - max(k, hold), carryR = m.armed ? .45 : 1;
   set(b.armR, (-s * .6 * w * carryR) * free + aR * k + hold * .75 * (1 - k) + (m.armed ? -1.25 * u + 1.35 * hit : 1.9 * u + .75 * hit), 0, breath * .02 * rest); set(b.foreR, (m.armed ? .1 : .5) * w * free + (m.armed ? 0 : .12) * rest * free + eR * k + hold * .55 * (1 - k) + (m.armed ? -.25 * u + .2 * hit : .6 * u));
   set(b.armL, (s * .6 * w) * free + aL * k + hold * .75 * (1 - k) + u * .9 - hit * .5); set(b.foreL, .55 * w * free + .12 * rest * free + eL * k + hold * .55 * (1 - k) + u * .3);
+  if (m.ride) { for (const [n, g] of [["R", 1], ["L", -1]] as const) { set(b["leg" + n], 1.05, 0, -g * .62); set(b["shin" + n], -1.15 + sin(f * 2) * .05 * w); } b.body!.rotation.z -= .06 + sin(f * 2) * .03 * w; if (!u && !hit) { set(b.armL, .75 + sin(f * 2) * .05 * w); set(b.foreL, .5); } }
   if (b.axe) b.axe.scale.setScalar(max(.001, 1 - max(hold, m.work === "pick" || m.work === "tame" ? k : 0))); // hands free for berries, eggs and babies
   if (b.spear) { const gone = m.since < .5; b.spear.scale.setScalar(gone ? .001 : soft(.5, .7, m.since) || .001); const total = b.armR!.rotation.z + b.foreR!.rotation.z; b.spear.rotation.z = -total + (-1.5 * u) - .22 * w * (1 - u) + lean * k * .4; }
 }

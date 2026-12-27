@@ -38,7 +38,7 @@ button:focus-visible{outline:3px solid transparent;z-index:1;filter:brightness(1
 #sky{position:absolute;left:0;top:0;margin:0;padding:1px 6px 2px 3px;display:flex;gap:4px;align-items:center;font-size:18px;line-height:1;background:#140e0c;color:var(--bone);pointer-events:none}
 #acts small{display:flex;gap:9px;min-height:18px;align-items:center;font:20px/1 "Jersey 15",monospace;color:#43200f}
 #acts small span{display:flex;gap:3px;align-items:center}
-#acts .poor>.ico{opacity:.45}
+#acts .poor>.ico{opacity:.45}.item .poor{filter:saturate(.35) brightness(.72)}
 #acts .short{color:#7c0f08;text-decoration:underline 2px}
 #acts [aria-pressed=true]{border-image-source:url("../art/ui/main-down.png");color:var(--bone)}
 #acts [aria-pressed=true] small{color:var(--bone)}
@@ -74,6 +74,7 @@ body{font-size:20px}
 #acts button{flex:1 1 0;min-width:0;width:auto;border-width:8px 4px 10px;font-size:19px;gap:2px;letter-spacing:-.3px}#acts .back{flex:0 0 36px}#acts .name{line-height:.95;text-align:center}
 #acts button small,#acts button .note{font-size:16px;letter-spacing:-.5px}#acts small{gap:2px!important;font-size:16px!important;letter-spacing:-.5px}#acts small span{gap:0!important}#acts small .ico{width:11px!important;height:10px!important}
 #acts button>.ico{width:48px;height:36px}
+#acts:has(>:nth-child(6)){flex-wrap:wrap}#acts:has(>:nth-child(6)) button{flex:1 0 24%}#acts:has(>:nth-child(6)) .back{flex:0 0 36px}#acts:has(>.back):has(>:nth-child(6)) button:not(.back){flex:1 0 26%}
 #acts small{gap:2px}#acts small span{gap:0}#acts small .ico{width:12px;height:11px}
 dialog li{grid-template-columns:4.5em auto}
 }
@@ -91,6 +92,8 @@ dialog.wide{width:min(1100px,96vw)}dialog.wide .card{width:100%}
 .bag{display:grid;gap:8px;margin-bottom:12px;max-height:min(56dvh,520px);overflow:auto;text-align:left}
 .item{display:grid;grid-template-columns:56px 1fr auto;gap:12px;align-items:center;min-height:60px;padding:6px 10px;background:#1c120d;box-shadow:inset 0 0 0 3px #140b08}
 .item .ico{justify-self:center}.item b{display:block;font-weight:400;font-size:24px}.item b span{color:var(--ember);white-space:nowrap}.item small{display:block;font:20px/1.1 "Jersey 15",monospace;color:#cdb68c}
+.bag h3{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;margin:6px 0 0;font:400 26px/1.2 "Jersey 15",monospace;color:#ffe9a8}.bag h3 span{display:flex;gap:6px;align-items:center;color:#cdb68c;font-size:22px}.bag p{margin:0;padding:0 4px}
+.item em{font-style:normal;color:var(--ember);font-size:22px;padding:0 12px}.need{display:flex;gap:12px;font-size:20px;color:#e8d8b0}.need span{display:flex;gap:4px;align-items:center}.need .short{color:#ff7a58;text-decoration:underline}
 /* Settings */
 .set{display:grid;grid-template-columns:auto minmax(120px,220px) 4ch;gap:2px 16px;align-items:center;justify-content:center;text-align:left;margin-bottom:4px}
 .set output{text-align:right}

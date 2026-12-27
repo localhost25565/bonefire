@@ -13,6 +13,7 @@ export const DEFAULTS = {
   perTent: 5, tribeTrain: 36, tribeGrow: 85, tribeEgg: 200,
   dayLength: 300,
   farmGrows: 1.4, farmHolds: 90, treeBack: 120, treeGrow: 80, seedsPerTree: 2, berriesPerSeed: 60, plantTime: 1.6,
+  herdEvery: 75, preySight: 3.8, meatSpeed: 5, meatCarry: 20, meatStays: 180, makeTime: 8, towerRange: 3,
 };
 export const K = { ...DEFAULTS };
 export type Cost = { food: number; wood: number; stone: number };
@@ -24,21 +25,32 @@ export const COST: Record<string, Cost> = {
   wall: { food: 0, wood: 5, stone: 0 },
   gate: { food: 0, wood: 25, stone: 10 },
   farm: { food: 0, wood: 40, stone: 0 },
+  tower: { food: 0, wood: 45, stone: 15 },
 };
 /** Seconds one gatherer needs to build it. */
-export const BUILD: Record<string, number> = { hut: 12, pen: 12, wall: 2.2, gate: 6, farm: 9 };
-export type Species = "raptor" | "trike" | "galli" | "para" | "anky" | "theri" | "ptera" | "rex" | "boa" | "wolf";
+export const BUILD: Record<string, number> = { hut: 12, pen: 12, wall: 2.2, gate: 6, farm: 9, tower: 12 };
+/** What the tribe can make from a hunt. Everything but the saddle is made once and helps everyone. */
+export type Item = "spears" | "armor" | "clothes" | "tools" | "saddle";
+export const MAKE: Record<Item, { name: string; does: string; hide: number; bone: number; wood: number; stone: number }> = {
+  spears: { name: "Bone spears", does: "Hunters hit 30% harder", hide: 0, bone: 5, wood: 30, stone: 0 },
+  tools: { name: "Bone tools", does: "People gather 25% faster", hide: 0, bone: 4, wood: 0, stone: 20 },
+  armor: { name: "Hide armor", does: "People take 25% less damage", hide: 6, bone: 2, wood: 0, stone: 0 },
+  clothes: { name: "Warm clothes", does: "Snow does not slow people", hide: 4, bone: 0, wood: 0, stone: 0 },
+  saddle: { name: "Saddle", does: "A hunter can ride one dinosaur", hide: 3, bone: 0, wood: 10, stone: 0 },
+};
+export type Species = "raptor" | "trike" | "galli" | "para" | "anky" | "theri" | "ptera" | "rex" | "boa" | "wolf" | "dryo";
 /** r = body radius, long = extra reach, wall = damage to walls and gates, tall = height for labels, leg = hip height. */
-export type Dino = { name: string; job: string; hp: number; speed: number; power: number; r: number; long: number; wall: number; tall: number; leg: number; guards: number; eggs: number; armor?: number; flies?: boolean; steals?: boolean; swims?: boolean; boss?: boolean; /** At home in the cold, and has pups instead of eggs. */ winter?: boolean; gives?: "food" | "wood" };
+export type Dino = { name: string; job: string; hp: number; speed: number; power: number; r: number; long: number; wall: number; tall: number; leg: number; guards: number; eggs: number; armor?: number; flies?: boolean; steals?: boolean; swims?: boolean; boss?: boolean; /** At home in the cold, and has pups instead of eggs. */ winter?: boolean; /** Runs away instead of fighting. */ prey?: boolean; /** Strong enough to carry a hunter. */ rides?: boolean; /** What is left after a hunt. */ meat: number; hide: number; bone: number; gives?: "food" | "wood" };
 export const DINO: Record<Species, Dino> = {
-  raptor: { name: "Utahraptor", job: "fast attacker", hp: 100, speed: 5, power: 15, r: .7, long: 0, wall: .4, tall: 2.5, leg: 1.2, guards: 1, eggs: 2 },
-  trike: { name: "Triceratops", job: "breaks walls and tents", hp: 260, speed: 2.7, power: 17, r: 1.25, long: 1, wall: 4, tall: 3.2, leg: 1.5, guards: 1, eggs: 2 },
-  galli: { name: "Gallimimus", job: "the fastest, and steals eggs", hp: 65, speed: 7, power: 5, r: .6, long: .2, wall: .3, tall: 3, leg: 1.45, guards: 2, eggs: 2, steals: true },
-  para: { name: "Parasaurolophus", job: "carries lots of berries and hears raiders early", hp: 170, speed: 3.6, power: 6, r: 1.05, long: .8, wall: .4, tall: 3.3, leg: 1.6, guards: 2, eggs: 2, gives: "food" },
-  anky: { name: "Ankylosaurus", job: "armored guard", hp: 230, speed: 2.3, power: 22, r: 1.2, long: .9, wall: 1, tall: 2.1, leg: 1.1, guards: 1, eggs: 2, armor: .5 },
-  theri: { name: "Therizinosaurus", job: "cuts lots of wood", hp: 210, speed: 2.8, power: 19, r: .95, long: .8, wall: .6, tall: 4.1, leg: 1.8, guards: 1, eggs: 2, gives: "wood" },
-  ptera: { name: "Pteranodon", job: "flies over water and walls", hp: 60, speed: 6, power: 7, r: .6, long: .4, wall: .2, tall: 3.4, leg: 1, guards: 2, eggs: 2, flies: true },
-  rex: { name: "T. rex", job: "the strongest fighter", hp: 620, speed: 3.5, power: 44, r: 1.45, long: 1.7, wall: 2, tall: 4.1, leg: 2.3, guards: 1, eggs: 1, boss: true },
-  boa: { name: "Titanoboa", job: "a giant snake that swims, and holds its prey", hp: 520, speed: 3.2, power: 27, r: 1.15, long: 1.5, wall: .4, tall: 1.7, leg: 2.27, guards: 1, eggs: 1, swims: true, boss: true },
-  wolf: { name: "Dire wolf", job: "fast pack hunter, stronger in the snow", hp: 80, speed: 5, power: 11, r: .6, long: .1, wall: .2, tall: 1.9, leg: 1, guards: 0, eggs: 0, winter: true },
+  raptor: { name: "Utahraptor", job: "fast attacker", hp: 100, speed: 5, power: 15, r: .7, long: 0, wall: .4, tall: 2.5, leg: 1.2, guards: 1, eggs: 2, meat: 40, hide: 2, bone: 2, rides: true },
+  trike: { name: "Triceratops", job: "breaks walls and tents", hp: 260, speed: 2.7, power: 17, r: 1.25, long: 1, wall: 4, tall: 3.2, leg: 1.5, guards: 1, eggs: 2, meat: 120, hide: 4, bone: 4, rides: true },
+  galli: { name: "Gallimimus", job: "the fastest, and steals eggs", hp: 65, speed: 7, power: 5, r: .6, long: .2, wall: .3, tall: 3, leg: 1.45, guards: 2, eggs: 2, steals: true, meat: 40, hide: 2, bone: 1, rides: true },
+  para: { name: "Parasaurolophus", job: "carries lots of berries and hears raiders early", hp: 170, speed: 3.6, power: 6, r: 1.05, long: .8, wall: .4, tall: 3.3, leg: 1.6, guards: 2, eggs: 2, gives: "food", meat: 100, hide: 4, bone: 3, rides: true },
+  anky: { name: "Ankylosaurus", job: "armored guard", hp: 230, speed: 2.3, power: 22, r: 1.2, long: .9, wall: 1, tall: 2.1, leg: 1.1, guards: 1, eggs: 2, armor: .5, meat: 90, hide: 3, bone: 4, rides: true },
+  theri: { name: "Therizinosaurus", job: "cuts lots of wood", hp: 210, speed: 2.8, power: 19, r: .95, long: .8, wall: .6, tall: 4.1, leg: 1.8, guards: 1, eggs: 2, gives: "wood", meat: 90, hide: 4, bone: 3, rides: true },
+  ptera: { name: "Pteranodon", job: "flies over water and walls", hp: 60, speed: 6, power: 7, r: .6, long: .4, wall: .2, tall: 3.4, leg: 1, guards: 2, eggs: 2, flies: true, meat: 20, hide: 1, bone: 2 },
+  rex: { name: "T. rex", job: "the strongest fighter", hp: 620, speed: 3.5, power: 44, r: 1.45, long: 1.7, wall: 2, tall: 4.1, leg: 2.3, guards: 1, eggs: 1, boss: true, meat: 200, hide: 8, bone: 8, rides: true },
+  boa: { name: "Titanoboa", job: "a giant snake that swims, and holds its prey", hp: 520, speed: 3.2, power: 27, r: 1.15, long: 1.5, wall: .4, tall: 1.7, leg: 2.27, guards: 1, eggs: 1, swims: true, boss: true, meat: 160, hide: 8, bone: 4 },
+  wolf: { name: "Dire wolf", job: "fast pack hunter, stronger in the snow", hp: 80, speed: 5, power: 11, r: .6, long: .1, wall: .2, tall: 1.9, leg: 1, guards: 0, eggs: 0, winter: true, meat: 25, hide: 2, bone: 1 },
+  dryo: { name: "Dryosaurus", job: "runs away, good to hunt", hp: 30, speed: 4.6, power: 0, r: .45, long: 0, wall: 0, tall: 1.9, leg: .95, guards: 0, eggs: 0, prey: true, meat: 40, hide: 1, bone: 1 },
 };

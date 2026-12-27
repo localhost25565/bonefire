@@ -44,6 +44,7 @@ export const SOUNDS = {
   born: o => { drum(o, 0, .5); drum(o, .13, .4); bone(o, .24, 440, .2); bone(o, .34, 587, .2); }, built: o => { drum(o, 0); drum(o, .16, .6); [294, 392, 440].forEach((f, i) => bone(o, .28 + i * .1, f, .24)); }, safe: o => [392, 440, 587].forEach((f, i) => bone(o, i * .1, f, .26)), stolen: o => { [587, 440, 311].forEach((f, i) => bone(o, i * .12, f, .3)); }, grab: (o, p) => { hiss(o, 0, 900, 2600, .12, .25); bone(o, .08, 494 * p, .18); },
   raid: o => { for (const w of [0, .75]) { note(o, w, 92, w ? 147 : 110, w ? 1.3 : .6, .5, "sawtooth", .09, 640); note(o, w, 184, w ? 294 : 220, w ? 1.3 : .6, .14, "sawtooth", .12, 900); } [0, .25, .5, .75, 1, 1.25].forEach(w => drum(o, w, .55)); },
   hold: (o, p) => { hiss(o, 0, 5200 * p, 3400, .9, .5, "bandpass", .08, 1.2); note(o, .1, 90, 55, .5, .3, "sawtooth", .1, 300); }, howl: (o, p) => { for (const [w, f] of [[0, 1], [.55, 1.19]] as const) { note(o, w, 270 * f * p, 430 * f * p, .5, .16, "triangle", .15); note(o, w + .45, 430 * f * p, 330 * f * p, 1.3, .16, "triangle", .06); } },
+  made: o => { for (const w of [0, .16, .32]) { note(o, w, 300, 170, .08, .4, "triangle"); hiss(o, w, 1200, 500, .05, .25); } [392, 523, 659].forEach((f, i) => bone(o, .5 + i * .1, f, .24)); }, mount: (o, p) => { hiss(o, 0, 700 * p, 300, .12, .5, "lowpass"); bone(o, .1, 494 * p, .14); bone(o, .18, 659 * p, .12); },
   win: o => { [0, .2, .4, .5, .6].forEach(w => drum(o, w, .7)); [294, 349, 440, 587, 698, 880].forEach((f, i) => bone(o, .2 + i * .13, f, .3)); }, lose: o => { hiss(o, 0, 3800, 700, 1.6, .4, "bandpass", .05); [440, 349, 294, 220].forEach((f, i) => bone(o, .3 + i * .28, f, .26)); drum(o, 1.5, .6); },
 } satisfies Record<string, (o: Out, p: number) => void>;
 export type Sound = keyof typeof SOUNDS;
@@ -58,9 +59,10 @@ export function play(name: Sound, x?: number, z?: number, vol = 1) {
 export function hear(events: Event[]) {
   for (const e of events) {
     if (e.t === "sky") { if (e.text?.includes("wolves")) play("howl"); continue; }
+    if (e.t === "stuff") { if (e.team === 0) play("grab", e.x, e.z, .7); continue; } if (e.t === "mount") { if (e.team === 0) play("mount", e.x, e.z); continue; }
     if (e.t === "built" && e.kind === "wall") { play("build", e.x, e.z); continue; } if (e.t === "grow" && e.kind !== "dino") { play("born", e.x, e.z); continue; }
     const own = e.team === 0, beast = e.kind === "dino" || e.kind === "baby";
-    if (e.t === "hit") play(e.kind === "fire" ? "burn" : e.by === "dino" && e.species !== "trike" && e.species !== "anky" && e.species !== "para" && e.species !== "boa" ? "claw" : "hit", e.x, e.z, .8); else if (e.t === "die") play(beast ? "beast" : ["hut", "pen", "fire", "wall", "gate"].includes(e.kind ?? "") ? "crash" : "fall", e.x, e.z);
+    if (e.t === "hit") play(e.kind === "fire" ? "burn" : e.by === "dino" && e.species !== "trike" && e.species !== "anky" && e.species !== "para" && e.species !== "boa" ? "claw" : "hit", e.x, e.z, .8); else if (e.t === "die") play(beast ? "beast" : ["hut", "pen", "fire", "tower", "wall", "gate"].includes(e.kind ?? "") ? "crash" : "fall", e.x, e.z);
     else if (e.t === "steal") { if (own) play("grab", e.x, e.z); } else if (e.t === "save") { if (own) play("safe"); } else if (e.t === "gain") { if (own) play("gain", e.x, e.z, .8); } else if (e.t === "seed" || e.t === "plant") { if (own) play(e.t, e.x, e.z, .8); } else if (e.t === "raid") play("raid"); else if (e.t === "msg") { if (e.text?.startsWith("They")) play("stolen"); } else if (e.t === "hatch" && own) play("hatch"); else play(e.t, e.x, e.z);
   }
 }
