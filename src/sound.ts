@@ -2,19 +2,19 @@
 import type { Event } from "./sim.ts";
 import { settings } from "./settings.ts";
 
-let ac: BaseAudioContext | undefined, fx: GainNode, wild: GainNode, noise: AudioBuffer, wind: GainNode, glow: GainNode;
+let ac: BaseAudioContext | undefined, fx: GainNode, tune: GainNode, wild: GainNode, noise: AudioBuffer, wind: GainNode, glow: GainNode;
 const ear = { x: 0, z: 0, half: 14 }, last = new Map<string, number>(), rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 export function setup(ctx: BaseAudioContext) {
   ac = ctx; last.clear(); const squash = new DynamicsCompressorNode(ctx, { threshold: -16, ratio: 5 }); const soft = new WaveShaperNode(ctx, { curve: Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 1.6) * .9) }); squash.connect(new GainNode(ctx, { gain: .6 })).connect(soft).connect(ctx.destination); // rounds off peaks, so many sounds at once never crackle
-  fx = new GainNode(ctx); wild = new GainNode(ctx, { gain: 0 }); fx.connect(squash); wild.connect(squash);
+  fx = new GainNode(ctx); wild = new GainNode(ctx, { gain: 0 }); fx.connect(squash); wild.connect(squash); tune = new GainNode(ctx); tune.connect(squash); beat = 0; due = 0;
   noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const loop = (type: BiquadFilterType, f: number) => { const s = new AudioBufferSourceNode(ctx, { buffer: noise, loop: true }), q = new BiquadFilterNode(ctx, { type, frequency: f, Q: .6 }), g = new GainNode(ctx, { gain: 0 }); s.connect(q).connect(g).connect(wild); s.start(); return g; };
   wind = loop("bandpass", 420); glow = loop("lowpass", 240); volume();
 }
 /** Browsers only allow sound after a click, a tap or a key. */
 export function wake() { if (!ac) setup(new AudioContext()); if (ac instanceof AudioContext && ac.state !== "running") void ac.resume(); }
-export function volume() { if (ac) fx.gain.setTargetAtTime((settings.sound / 100) ** 2 * 4, ac.currentTime, .02); }
+export function volume() { if (!ac) return; fx.gain.setTargetAtTime((settings.sound / 100) ** 2 * 4, ac.currentTime, .02); tune.gain.setTargetAtTime((settings.music / 100) ** 2 * 2.4, ac.currentTime, .05); }
 
 // ---- two building blocks: a note that slides, and a burst of filtered noise
 type Out = { to: AudioNode; at: number };
@@ -55,10 +55,34 @@ export function play(name: Sound, x?: number, z?: number, vol = 1) {
 
 export function hear(events: Event[]) {
   for (const e of events) {
-    if (e.t === "grow" && e.kind !== "raptor") { play("born", e.x, e.z); continue; }
-    const own = e.team === 0, beast = e.kind === "raptor" || e.kind === "baby";
-    if (e.t === "hit") play(e.kind === "fire" ? "burn" : e.by === "raptor" ? "claw" : "hit", e.x, e.z, .8); else if (e.t === "die") play(beast ? "beast" : e.kind === "hut" || e.kind === "pen" || e.kind === "fire" ? "crash" : "fall", e.x, e.z);
+    if (e.t === "built" && e.kind === "wall") { play("build", e.x, e.z); continue; } if (e.t === "grow" && e.kind !== "dino") { play("born", e.x, e.z); continue; }
+    const own = e.team === 0, beast = e.kind === "dino" || e.kind === "baby";
+    if (e.t === "hit") play(e.kind === "fire" ? "burn" : e.by === "dino" && e.species !== "trike" && e.species !== "anky" && e.species !== "para" ? "claw" : "hit", e.x, e.z, .8); else if (e.t === "die") play(beast ? "beast" : ["hut", "pen", "fire", "wall", "gate"].includes(e.kind ?? "") ? "crash" : "fall", e.x, e.z);
     else if (e.t === "steal") { if (own) play("grab", e.x, e.z); } else if (e.t === "save") { if (own) play("safe"); } else if (e.t === "gain") { if (own) play("gain", e.x, e.z, .8); } else if (e.t === "raid") play("raid"); else if (e.t === "msg") { if (e.text?.startsWith("They")) play("stolen"); } else if (e.t === "hatch" && own) play("hatch"); else play(e.t, e.x, e.z);
+  }
+}
+
+// ---- music: soft drums and a bone flute, made up as you play. In a raid the drums get fast and the flute stops.
+const SCALE = [220, 261.6, 293.7, 329.6, 392, 440, 523.3, 587.3, 659.3]; let beat = 0, due = 0, tuneNow: [number, number, number][] = [];
+function flute(o: Out, wait: number, f: number, len: number, vol: number) {
+  const at = o.at + wait, g = new GainNode(ac!, { gain: 0 }), a = new OscillatorNode(ac!, { type: "sine", frequency: f }), b = new OscillatorNode(ac!, { type: "triangle", frequency: f }), low = new GainNode(ac!, { gain: .22 }), air = new AudioBufferSourceNode(ac!, { buffer: noise, loop: true }), band = new BiquadFilterNode(ac!, { type: "bandpass", frequency: f * 2, Q: 5 }), breath = new GainNode(ac!, { gain: .22 }), sway = new OscillatorNode(ac!, { frequency: 4.8 }), depth = new GainNode(ac!, { gain: 0 });
+  a.frequency.setValueAtTime(f * .97, at); a.frequency.linearRampToValueAtTime(f, at + .07); depth.gain.setValueAtTime(0, at + .15); depth.gain.linearRampToValueAtTime(f * .009, at + len * .7); sway.connect(depth); depth.connect(a.frequency); depth.connect(b.frequency);
+  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + .07); g.gain.linearRampToValueAtTime(vol * .7, at + len * .75); g.gain.linearRampToValueAtTime(0, at + len + .12); a.connect(g); b.connect(low).connect(g); air.connect(band).connect(breath).connect(g); g.connect(o.to); for (const n of [a, b, sway]) { n.start(at); n.stop(at + len + .15); } air.start(at, Math.random()); air.stop(at + len + .15);
+}
+/** A short tune of 16 steps: [step, note, length]. It is played, repeated, then changed. */
+function compose() { const o: [number, number, number][] = []; let at = 0, n = 2 + (Math.random() * 4 | 0); while (at < 13) { const len = [2, 2, 3, 4][Math.random() * 4 | 0]!; o.push([at, n, len]); at += len + (Math.random() < .25 ? 1 : 0); n = Math.max(0, Math.min(8, n + [-2, -1, -1, 1, 1, 2][Math.random() * 6 | 0]!)); } o[o.length - 1]![1] = Math.random() < .5 ? 0 : 5; return o; }
+export function music(on: boolean, raid: boolean, night: number) {
+  if (!ac || !settings.music || !on) { due = 0; return; } const now = ac.currentTime; if (due < now) due = now + .08;
+  while (due < now + .25) {
+    const hot = raid, step = 60 / (hot ? 126 : 76 - night * 8) / 2, k = beat % 16, bar = beat / 16 | 0, o: Out = { to: tune, at: due };
+    if (hot) { drum(o, 0, k % 4 === 0 ? .55 : k % 2 ? .16 : .3); if (k % 8 === 6) drum(o, step / 2, .3); if (k % 2) hiss(o, 0, 5200, 3600, .04, .1, "highpass"); if (k === 0) note(o, 0, bar % 2 ? 98 : 110, bar % 2 ? 98 : 110, step * 14, .2, "sawtooth", .2, 420); }
+    else {
+      if (k === 0) drum(o, 0, .3); if (k === 6 || k === 10) drum(o, 0, .14); if (bar % 2 && k === 14) { drum(o, 0, .12); drum(o, step / 2, .1); } if (k % 4 === 2) hiss(o, 0, 5000, 3800, .05, .035, "highpass");
+      if (k === 0 && bar % 2 === 0) { note(o, 0, 110, 110, step * 30, .07, "triangle", .8, 500); note(o, 0, 165, 165, step * 30, .04, "sine", .9); }
+      if (bar % 6 === 0 && k === 0) tuneNow = compose(); const part = bar % 6; if (part < 4) for (const [at, n, len] of tuneNow) if (at === k) flute(o, 0, SCALE[part === 3 && at > 7 ? Math.max(0, n - 1) : n]! * (night > .5 ? .5 : 1), len * step * .92, part % 2 ? .1 : .13); // two quiet bars after every four, so it can breathe
+      if (part > 3 && [0, 3, 8].includes(k)) bone(o, 0, SCALE[(k + bar * 2) % 6]!, .06);
+    }
+    due += step; beat++;
   }
 }
 

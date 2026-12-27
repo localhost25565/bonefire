@@ -39,3 +39,23 @@ export function poseRaptor(b: Bones, m: Motion) {
   set(b.tail1, .04 * w - breath * .02 - .12 * u + .16 * hit + dip * .08, sin(f - .7) * .13 * w + sin(t * .8) * .1 * rest); set(b.tail2, sin(2 * f - 1) * .05 * w - .1 * u + .1 * hit, sin(f - 1.6) * .2 * w + sin(t * .8 - .9) * .17 * rest);
   for (const [n, g] of [["R", 1], ["L", -1]] as const) { const q = sin(f + (g < 0 ? PI : 0)), v = max(0, cos(f + (g < 0 ? PI : 0))), air = max(leap, hit * .4); set(b["leg" + n], .58 * q * w + .3 * u + air * (.75 + g * .15)); set(b["shin" + n], (-.1 - .75 * v) * w - .6 * u - air * .35); set(b["foot" + n], (.1 + .95 * v + .25 * max(0, -q)) * w + .35 * u - air * .5); set(b["wing" + n], -.15 * w + breath * .02 + flare * .35, g * -flare * .55, g * -(flare * .75 + .05 * w)); }
 }
+
+/** Every other dinosaur. Each one is a mix of a few habits: walks on four legs, swings its tail, bites, or claws. */
+export type Habit = "ram" | "peck" | "tail" | "bite" | "claw";
+export function poseDino(b: Bones, m: Motion, habit: Habit) {
+  const w = m.move, f = m.phase, s = sin(f), rest = 1 - w, t = m.t + m.id * 3.7, breath = sin(t * 1.2), hit = m.since < .6 ? 1 - soft(.15, .6, m.since) : 0, u = soft(0, 1, m.wind), act = max(u, hit), four = !!b.armL, y0 = b.hips!.userData.y as number, x0 = b.hips!.userData.x as number, big = y0 > 1.8 ? .6 : 1;
+  const eat = max(m.busy, rest * soft(.6, .85, sin(t * .23 + 1)) * (1 - act)), chew = eat * sin(t * 6) * .04, look = glance(m.t, m.id, 2.8) * .5 * rest * (1 - act) * (1 - eat), push = habit === "tail" ? 0 : -.3 * u + (habit === "ram" ? 1.1 : .7) * hit, tail = habit === "tail" ? -.9 * u + 1.7 * hit : 0;
+  b.hips!.position.set(x0 + push, y0 + (cos(2 * f) * .04 - .03) * w * big + breath * .012 * rest, 0); set(b.hips, (four ? .01 : .04) * sin(2 * f) * w + (habit === "bite" ? .08 * u - .14 * hit : 0), s * .05 * w + (habit === "tail" ? .7 * u - .9 * hit : 0), s * .035 * w);
+  set(b.body, breath * .012 * rest - (habit === "ram" ? .06 * hit : 0) - (four ? .05 : .16) * eat + m.flinch * .1, -s * .05 * w); const reach = four ? .3 : habit === "claw" ? .1 : .75;
+  set(b.neck, sin(2 * f + .5) * (four ? .03 : .07) * w - reach * eat + chew + (habit === "ram" ? -.35 * u + .5 * hit : habit === "bite" ? .35 * u - .4 * hit : habit === "peck" ? .4 * u - .8 * hit : .1 * u) + m.flinch * .2, look * .6); set(b.head, -sin(2 * f + .5) * (four ? .02 : .06) * w - .1 * eat - chew + (habit === "ram" ? -.25 * u + .55 * hit : habit === "bite" ? .1 * u - .15 * hit : habit === "peck" ? -.3 * u + .3 * hit : 0), look * .7);
+  set(b.tail1, breath * .02 + (habit === "bite" ? .1 * hit : 0), sin(f - .7) * .1 * w + sin(t * .6) * .08 * rest + tail * .55); set(b.tail2, sin(2 * f) * .03 * w, sin(f - 1.6) * .15 * w + sin(t * .6 - .9) * .14 * rest + tail * .7);
+  const step = (leg: string, shin: string, foot: string, ph: number, k: number) => { const q = sin(f + ph), v = max(0, cos(f + ph)); set(b[leg], (.42 * q * w + act * .1 * k) * (four ? .85 : 1)); set(b[shin], (-.06 - .55 * v) * w - act * .08); if (b[foot]) set(b[foot], (.05 + .6 * v) * w); };
+  step("legR", "shinR", "footR", 0, 1); step("legL", "shinL", "footL", PI, -1); if (four) { step("armR", "foreR", "", PI * 1.15, 1); step("armL", "foreL", "", PI * .15, -1); }
+  if (b.wingR) for (const [n, g] of [["R", 1], ["L", -1]] as const) set(b["wing" + n], (habit === "claw" ? 1.5 * u - .7 * hit + m.busy * (.6 + .5 * sin(t * 5 + g)) : 0) - .12 * w + breath * .03, g * (habit === "claw" ? -.5 * u + .5 * hit : 0));
+}
+/** It is always in the air: slow beats when it hovers, long glides when it travels. */
+export function posePtera(b: Bones, m: Motion) {
+  const t = m.t + m.id * 1.7, w = m.move, hit = m.since < .5 ? 1 - soft(.1, .5, m.since) : 0, u = soft(0, 1, m.wind), glide = w * soft(-.2, .5, sin(t * .7)) * (1 - max(u, hit)), beat = sin(t * (6.5 + 2 * u)) * (1 - glide * .85), late = sin(t * (6.5 + 2 * u) - .9) * (1 - glide * .85);
+  b.body!.position.set(.5 * hit, -beat * .1 - .5 * hit + .3 * u, 0); set(b.body, .05 + .28 * (1 - w) + .2 * u - .5 * hit); set(b.neck, -.12 - .2 * (1 - w)); set(b.head, -.1 * (1 - w) - .1 * hit, glance(m.t, m.id, 2) * .5);
+  for (const [n, g] of [["R", 1], ["L", -1]] as const) { set(b["wing" + n], 0, 0, g * -(beat * .5 + .12)); set(b["tip" + n], 0, 0, g * -(late * .45 - .1)); }
+}

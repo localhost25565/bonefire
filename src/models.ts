@@ -54,7 +54,7 @@ export type Model = { parts: Part[]; scale: number; bones?: Bone[] };
 export function assemble(m: Model) {
   const root = new THREE.Group(), parts: Record<string, THREE.Object3D> = {};
   if (m.bones) {
-    const list = m.bones.map(([name, up, at]) => { const b = new THREE.Bone(), o = up < 0 ? [0, 0, 0] : m.bones![up]![2]; b.position.set(at[0] - o[0]!, at[1] - o[1]!, at[2] - o[2]!); parts[name] = b; return b; }); m.bones.forEach(([, up], i) => (up < 0 ? root : list[up]!).add(list[i]!)); root.updateMatrixWorld(true);
+    const list = m.bones.map(([name, up, at]) => { const b = new THREE.Bone(), o = up < 0 ? [0, 0, 0] : m.bones![up]![2]; b.position.set(at[0] - o[0]!, at[1] - o[1]!, at[2] - o[2]!); b.userData.y = b.position.y; b.userData.x = b.position.x; parts[name] = b; return b; }); m.bones.forEach(([, up], i) => (up < 0 ? root : list[up]!).add(list[i]!)); root.updateMatrixWorld(true);
     const mesh = new THREE.SkinnedMesh(m.parts[0]!.geo, material); mesh.boundingSphere = m.parts[0]!.geo.boundingSphere!.clone(); mesh.boundingSphere.radius *= 1.4; mesh.castShadow = mesh.receiveShadow = true; root.add(mesh); mesh.bind(new THREE.Skeleton(list), new THREE.Matrix4()); parts.mesh = mesh;
   } else for (const p of m.parts) { const q = new THREE.Mesh(p.geo, material); q.position.set(...p.at); q.castShadow = q.receiveShadow = true; root.add(q); parts[p.name] = q; }
   root.scale.setScalar(m.scale); return { root, parts };
@@ -162,15 +162,110 @@ function eggOn(g: Geo, x: number, y: number, z: number, s = 1) { g.loft([[x, y -
 function nest(): Model { const g = new Geo(); for (let i = 0; i < 90; i++) { const a = R() * 6.28, r = rr(.6, 1.0), b = a + rr(.3, .6); g.stick([Math.cos(a) * r, .04 + R() * .22, Math.sin(a) * r], [Math.cos(b) * r, .06 + R() * .22, Math.sin(b) * r], .035, .02, pick([0x6a553c, 0x4c3c2b, 0x86704c]), 4); } return one(g); }
 function egg(): Model { const g = new Geo(); eggOn(g, 0, .3, 0, 1.9); return one(g); }
 
-/** Everything the game can draw. The asset viewer lists whatever is in here. */
+// ---- walls: sharpened logs that fit together in any direction, and a gate with two doors
+function wall(): Model { const g = new Geo(), at = [[-.32, -.3], [.34, -.32], [0, .02], [-.34, .33], [.32, .31]] as const; at.forEach(([x, z], i) => { const h = 1.65 + (i % 3) * .16, c = pick([0x7a5c3e, 0x6a4e34, 0x86684a]); g.born = i * .16; g.stick([x, -.1, z], [x + rr(-.03, .03), h, z], .19, .16, c, 7); g.stick([x, h - .01, z], [x, h + .36, z], .16, .012, 0xc8a878, 7); }); g.born = .85; for (const y of [.55, 1.2]) for (const k of [-1, 1]) { g.stick([-.52, y, k * .46], [.52, y + rr(-.04, .04), k * .46], .045, .045, 0x4a3524, 5); g.stick([k * .46, y, -.52], [k * .46, y, .52], .045, .045, 0x4a3524, 5); } return one(g); }
+function gate(cloth: number): Model {
+  const g = new Geo(); for (const k of [-1, 1]) { g.born = k < 0 ? .02 : .12; g.stick([k * 1.42, -.1, 0], [k * 1.4, 2.7, 0], .19, .15, 0x6a4e34, 8); g.stick([k * 1.4, 2.7, 0], [k * 1.4, 3.05, 0], .15, .01, 0xc8a878, 7); g.born = .3; for (const y of [.5, 1.6]) g.stick([k * 1.2, y, 0], [k * 1.2, y + .14, 0], .2, .2, 0x3e2c1c, 7); g.born = .75; g.loft([[k * 1.38, 2.2, .1, .1, .1], [k * 1.75, 2.35, .3, .08, .08], [k * 1.9, 2.8, .4, .05, .05], [k * 1.75, 3.2, .4, .008, .008]], IVORY, { up: [0, 0, 1], n: 7, s: 3 }); }
+  g.born = .5; g.stick([-1.7, 2.45, 0], [1.7, 2.52, 0], .12, .12, 0x5a4530, 7); g.born = .65; g.blob(0, 2.5, .2, .24, .2, .16, 0xd8ccac, 8); g.blob(.02, 2.34, .3, .13, .12, .11, 0xcabd9c, 7); for (const k of [-1, 1]) { g.blob(k * .1, 2.52, .34, .05, .055, .03, 0x1a120d, 6); g.born = .85; g.card(V3(k * .85, 2.45, .14), V3(0, -1, 0), V3(0, .2, 1).normalize(), .34, .75, cloth); }
+  const door = (k: number) => { const d = new Geo(); for (let i = 0; i < 5; i++) { const x = k * (.13 + i * .245), h = 1.75 + (i % 2) * .12; d.stick([x, .06, 0], [x, h, 0], .125, .115, pick([0x7a5c3e, 0x6e5238, 0x86684a]), 6); d.stick([x, h, 0], [x, h + .24, 0], .115, .01, 0xc8a878, 6); } for (const y of [.5, 1.35]) d.stick([k * .02, y, .13], [k * 1.24, y, .13], .06, .06, 0x4a3524, 5); return d.build(); };
+  return { parts: [{ name: "body", geo: g.build(), at: [0, 0, 0] }, { name: "doorL", geo: door(1), at: [-1.27, 0, 0] }, { name: "doorR", geo: door(-1), at: [1.27, 0, 0] }], scale: 1 };
+}
+
+// ---- the other dinosaurs. One builder: a spine to follow, joints along it, and legs. Each animal adds its own head and armor.
+type Dino = {
+  spine: number[][]; cut: [number, number, number, number, number]; // where tail tip, tail, chest, neck and head begin
+  hide: [number, number, number]; mark?: (q: THREE.Vector3, a: number) => number; hind: [number, number, number, number]; front?: [number, number, number, number]; feather?: number; strap?: number; n?: number; scale: number;
+  more: (g: Geo, skin: ColorFn, on: (bone: number) => void) => void;
+};
+// Joints, in order: 0 hips, 1 body, 2 neck, 3 head, 4 and 5 tail, 6 to 8 left leg, 9 to 11 right leg, then arms
+function dino(o: Dino, band = 0): Model {
+  const g = new Geo(), [B, D, Y] = o.hide.map(C) as [THREE.Color, THREE.Color, THREE.Color], [t2, t1, bd, nk, hd] = o.cut, [hx, hy, hz, hw] = o.hind;
+  const mid = (x: number): V => { let i = 0; while (i < o.spine.length - 2 && x > o.spine[i + 1]![0]!) i++; const a = o.spine[i]!, b = o.spine[i + 1]!, f = Math.max(0, Math.min(1, (x - a[0]!) / (b[0]! - a[0]!))); return [x, a[1]! + (b[1]! - a[1]!) * f, 0]; };
+  const bones: Bone[] = [["hips", -1, [hx, hy, 0]], ["body", 0, mid(bd)], ["neck", 1, mid(nk)], ["head", 2, mid(hd)], ["tail1", 0, mid(t1)], ["tail2", 4, mid(t2)]];
+  for (const [n, k, up] of [["L", -1, 6], ["R", 1, 9]] as const) bones.push(["leg" + n, 0, [hx, hy * .93, k * hz * .9]], ["shin" + n, up, [hx + hy * .15, hy * .6, k * hz]], ["foot" + n, up + 1, [hx - hy * (o.front ? .06 : .13), hy * .3, k * hz]]);
+  if (o.front) for (const [n, k, up] of [["L", -1, 12], ["R", 1, 14]] as const) bones.push(["arm" + n, 1, [o.front[0], o.front[1], k * o.front[2] * .9]], ["fore" + n, up, [o.front[0] - .08, o.front[1] * .57, k * o.front[2] * 1.05]]);
+  else bones.push(["wingL", 1, [bd + (nk - bd) * .75, mid(bd + (nk - bd) * .75)[1] - .12, -.24]], ["wingR", 1, [bd + (nk - bd) * .75, mid(bd + (nk - bd) * .75)[1] - .12, .24]]);
+  const skin: ColorFn = (_t, a, q) => { const c = B.clone(), pebble = .72 + noise(q.x * 15, q.y * 15 + q.z * 13) * .55; c.lerp(Y, ramp(1.55, 2.5, a) * .85).lerp(D, Math.max(0, .5 - a * .4)); const m = o.mark?.(q, a) ?? 0; if (m > 0 && a < 2.1) c.lerp(D, m); return c.multiplyScalar(pebble); };
+  const follow: Geo["skin"] = v => chain(v.x, 5, [t2, .35, 4], [t1, .3, 0], [bd, .28, 1], [nk, .18, 2], [hd, .1, 3]); g.skin = follow;
+  const at = g.loft(o.spine, skin, { n: o.n ?? 14, s: 5, bump: .035 });
+  if (o.feather) for (let i = 0; i < o.feather; i++) { const t = .12 + R() * .83, a = R() * 6.283, q = at(t, a), aa = a > Math.PI ? 6.283 - a : a; g.card(q.p, q.t.multiplyScalar(-1).addScaledVector(q.n, .25).normalize(), q.n, .13, rr(.16, .32), skin(t, aa, q.p).multiplyScalar(rr(.8, 1.3))); }
+  for (const [k, T] of [[-1, 6], [1, 9]] as const) {
+    const h = hy, z = k * hz; g.skin = v => v.y > h * .8 ? [T, 0, .8 * ramp(h * .8, h * 1.1, v.y)] : chain(-v.y, T, [-h * .6, h * .07, T + 1], [-h * .3, h * .05, T + 2]);
+    g.loft([[hx - h * .07, h * 1.02, z * .72, hw * .85, hw * 1.45], [hx + h * .04, h * .8, z, hw, hw * 1.4], [hx + h * .14, h * .58, z * 1.02, hw * .68, hw * .9], [hx + h * .01, h * .42, z * 1.02, hw * .46, hw * .54]], skin, { up: [1, 0, 0], n: 10, s: 3 });
+    if (o.front) { g.loft([[hx + h * .02, h * .45, z * 1.02, hw * .48, hw * .56], [hx - h * .06, h * .25, z, hw * .42, hw * .46], [hx, h * .09, z, hw * .5, hw * .54], [hx + .02, .0, z, hw * .56, hw * .6]], skin, { up: [1, 0, 0], n: 9, s: 3 }); for (const a of [-.55, 0, .55]) g.blob(hx + hw * .5 * Math.cos(a), .06, z + Math.sin(a) * hw * .5, .07, .06, .06, 0x2c2620, 5); }
+    else { g.loft([[hx + h * .01, h * .45, z * 1.02, hw * .46, hw * .52], [hx - h * .13, h * .3, z, hw * .32, hw * .36], [hx - h * .06, h * .12, z, hw * .27, hw * .3], [hx + h * .02, h * .04, z, hw * .33, hw * .26]], skin, { up: [1, 0, 0], n: 8, s: 3 }); for (const a of [-.45, 0, .45]) { const L = h * .27; g.stick([hx + h * .02, h * .045, z], [hx + Math.cos(a) * L, .03, z + Math.sin(a) * L], hw * .2, hw * .1, 0x4a4036, 5); g.stick([hx + Math.cos(a) * L, .035, z + Math.sin(a) * L], [hx + Math.cos(a) * L * 1.28, .01, z + Math.sin(a) * L * 1.28], hw * .1, .006, 0x120e0b, 4); } }
+    if (o.front) { const [x, y, fz, w] = o.front, q = k * fz, A = k < 0 ? 12 : 14; g.skin = v => v.y > y * .82 ? [A, 1, .8 * ramp(y * .82, y * 1.12, v.y)] : chain(-v.y, A, [-y * .57, y * .08, A + 1]); g.loft([[x + .04, y * 1.08, q * .72, w * .9, w * 1.25], [x - .06, y * .82, q, w, w * 1.1], [x - .1, y * .57, q * 1.06, w * .72, w * .78], [x + .02, y * .28, q, w * .52, w * .55], [x + .04, 0, q, w * .66, w * .66]], skin, { up: [1, 0, 0], n: 9, s: 3 }); for (const a of [-.55, 0, .55]) g.blob(x + .04 + w * .55 * Math.cos(a), .05, q + Math.sin(a) * w * .55, .06, .05, .05, 0x2c2620, 5); }
+  }
+  if (band) { const girth = (x: number) => { let i = 0; while (i < o.spine.length - 2 && x > o.spine[i + 1]![0]!) i++; const a = o.spine[i]!, b = o.spine[i + 1]!, f = (x - a[0]!) / (b[0]! - a[0]!), m = (k: number) => a[k]! + (b[k]! - a[k]!) * f; return [x, m(1), 0, m(3) * 1.1 + .015, m(4) * 1.1 + .015]; }, x = o.strap ?? nk + .12; g.skin = follow; g.loft([girth(x), girth(x + .16)], band, { n: 12, s: 1, bump: 0 }); g.loft([girth(x + .2), girth(x + .25)], 0xe8d8b0, { n: 12, s: 1, bump: 0 }); } // tame ones wear their tribe's color
+  o.more(g, skin, b => { g.skin = b < 0 ? follow : () => [b, b, 0]; });
+  return { parts: [{ name: "mesh", geo: g.build(), at: [0, 0, 0] }], bones, scale: o.scale };
+}
+/** Small, deep-set eyes under a brow: the difference between an animal and a toy. */
+const eyes = (g: Geo, x: number, y: number, z: number, r: number, iris: number, brow: number) => { for (const k of [-1, 1]) { g.blob(x, y, k * z, r, r, r * .7, iris, 6); g.blob(x + r * .15, y, k * (z + r * .45), r * .5, r * .75, r * .45, 0x050303, 5); g.stick([x - r * 2.2, y + r * 1.25, k * (z - r * .2)], [x + r * 2, y + r * .85, k * (z - r * .1)], r * .75, r * .4, brow, 5); } };
+const lips = (g: Geo, a: V, b: V, w = .012) => { for (const k of [1, -1]) g.stick([a[0], a[1], k * a[2]], [b[0], b[1], k * b[2]], w, w * .7, 0x140e0a, 4); };
+
+const triceratops = (band = 0) => dino({
+  spine: [[-2.75, .7, 0, .02, .02], [-2.1, .92, 0, .12, .13], [-1.4, 1.25, 0, .32, .36], [-.6, 1.5, 0, .6, .64], [.2, 1.48, 0, .68, .66], [.85, 1.32, 0, .5, .52], [1.25, 1.34, 0, .34, .38], [1.55, 1.36, 0, .33, .36], [1.95, 1.22, 0, .23, .29], [2.3, 1.06, 0, .12, .2], [2.52, .92, 0, .035, .08]], cut: [-2, -1.15, .1, 1.05, 1.4],
+  hide: [0x76684e, 0x3a3226, 0xa8987a], mark: (q, a) => noise(q.x * 2.2 + 4, q.y * 2 + q.z * 2) > .56 && a < 1.7 ? .55 : 0, hind: [-.7, 1.4, .42, .25], front: [.75, 1.15, .44, .2], scale: 1.16, strap: .3,
+  more: (g, skin, on) => { on(3);
+    g.loft([[1.55, 1.42, 0, .3, .1], [1.36, 1.8, 0, .62, .075], [1.12, 2.15, 0, .74, .055], [.94, 2.4, 0, .56, .04], [.88, 2.5, 0, .2, .02]], (_t, a, q) => { const r = Math.hypot(q.z, (q.y - 1.6) * .9), c = C(0x7e6a4a).lerp(C(0x8a3a1c), ramp(.28, .5, r) * (1 - ramp(.62, .78, r)) * .75); return c.multiplyScalar(.7 + noise(q.z * 9, q.y * 9) * .55); }, { up: [1, 0, 0], n: 20, s: 5, bump: .02 });
+    for (let i = 0; i < 17; i++) { const a = -2.0 + i / 16 * 4, y = 1.93 + Math.cos(a) * .56, z = Math.sin(a) * .74; g.blob(1.24 - (y - 1.8) * .55, y, z, .05, .08, .075, 0xb8a47c, 5); }
+    for (const k of [-1, 1]) { g.loft([[1.62, 1.5, k * .2, .09, .09], [1.8, 1.8, k * .27, .075, .075], [2.08, 2.0, k * .3, .05, .05], [2.45, 2.08, k * .27, .008, .008]], (t) => C(0xc8b48c).lerp(C(0x4a3c2c), t * .8), { n: 8, s: 3, bump: 0 }); g.blob(1.5, 1.12, k * .34, .1, .08, .07, 0x9a8664, 6); g.stick([2.24, 1.13, k * .13], [2.32, 1.1, k * .11], .03, .02, 0x1c1510, 5); }
+    g.loft([[2.12, 1.24, 0, .08, .09], [2.2, 1.42, 0, .055, .06], [2.27, 1.56, 0, .008, .008]], 0xb8a47c, { up: [1, 0, 0], n: 7, s: 2, bump: 0 }); g.loft([[2.22, 1.02, 0, .12, .19], [2.42, .95, 0, .08, .15], [2.56, .82, 0, .02, .04]], 0x4a4034, { n: 8, s: 2, bump: 0 }); lips(g, [1.72, 1.02, .27], [2.42, .88, .06]); eyes(g, 1.78, 1.38, .27, .035, 0xa8742c, 0x4e422f); void skin; },
+}, band);
+const parasaurolophus = (band = 0) => dino({
+  spine: [[-3.1, 1.35, 0, .02, .03], [-2.3, 1.42, 0, .08, .2], [-1.4, 1.5, 0, .17, .34], [-.6, 1.6, 0, .36, .52], [.1, 1.55, 0, .42, .54], [.75, 1.5, 0, .3, .38], [1.15, 1.75, 0, .17, .23], [1.45, 2.05, 0, .14, .18], [1.66, 2.14, 0, .14, .17], [1.95, 2.02, 0, .1, .13], [2.25, 1.88, 0, .09, .08], [2.38, 1.84, 0, .08, .035]], cut: [-2.1, -1.1, .1, .85, 1.55],
+  hide: [0x6e7a4e, 0x34402c, 0xb8b084], mark: (q, a) => Math.sin(q.x * 6 + noise(q.x * 2, q.z * 3) * 4) > .35 && a < 1.5 ? .6 : 0, hind: [-.5, 1.55, .27, .19], front: [.6, 1.2, .26, .1], scale: 1.12, strap: .9,
+  more: (g, _s, on) => { on(3); g.loft([[1.86, 2.16, 0, .05, .06], [1.55, 2.36, 0, .06, .085], [1.15, 2.6, 0, .055, .08], [.78, 2.68, 0, .035, .05], [.7, 2.67, 0, .01, .01]], t => C(0x9a4a24).lerp(C(0xd8a040), Math.sin(t * 9) > .2 ? .55 : 0), { n: 9, s: 4, bump: 0 }); lips(g, [1.72, 1.98, .125], [2.34, 1.82, .075]); eyes(g, 1.72, 2.14, .125, .03, 0xc88a30, 0x46502f); for (const k of [-1, 1]) g.stick([2.14, 1.94, k * .07], [2.24, 1.92, k * .065], .022, .014, 0x1c1510, 5); },
+}, band);
+const ankylosaurus = (band = 0) => dino({
+  spine: [[-2.95, .8, 0, .06, .06], [-2.2, .82, 0, .09, .08], [-1.4, .92, 0, .24, .2], [-.6, 1.08, 0, .72, .44], [.2, 1.05, 0, .82, .46], [.85, .95, 0, .56, .38], [1.15, .92, 0, .28, .26], [1.4, .9, 0, .29, .25], [1.72, .82, 0, .22, .19], [1.95, .74, 0, .12, .1]], cut: [-2, -1.15, .1, .95, 1.25],
+  hide: [0x7a6442, 0x40321f, 0xa89468], mark: (q, a) => a < 1.2 && noise(q.x * 5, q.z * 5) > .5 ? .5 : 0, hind: [-.6, .95, .5, .2], front: [.65, .85, .5, .17], n: 16, scale: 1.24, strap: -1.6,
+  more: (g, _s, on) => { on(-1);
+    for (let i = 0; i < 11; i++) { const x = -1.65 + i * .25, w = Math.sqrt(Math.max(.05, 1 - ((x + .1) / 1.6) ** 2)); for (const a of [-1.2, -.72, -.25, .25, .72, 1.2]) { const z = Math.sin(a) * .8 * w, y = 1.04 + Math.cos(a) * .46 * w + (x < -1 ? -.12 : 0), r = .075 + .035 * w; g.loft([[x, y - .03, z, r * 1.25, r * 1.5], [x - .03, y + .06, z * 1.05, r * .7, r * .8], [x - .07, y + .13, z * 1.08, .01, .01]], 0xb09a70, { up: [1, 0, 0], n: 6, s: 1, bump: 0 }); } }
+    for (const k of [-1, 1]) for (let i = 0; i < 7; i++) { const x = -1.05 + i * .32, w = Math.sqrt(Math.max(.05, 1 - ((x + .1) / 1.5) ** 2)); g.loft([[x, 1.0, k * .72 * w, .06, .11], [x - .06, 1.0, k * (.86 * w + .1), .03, .06], [x - .12, 1.02, k * (.94 * w + .18), .005, .005]], 0xc4ae82, { up: [0, 1, 0], n: 6, s: 1, bump: 0 }); }
+    on(5); g.blob(-3.05, .82, 0, .27, .17, .3, 0x8a7450, 10); g.blob(-3.1, .84, .2, .17, .13, .16, 0x9a845c, 8); g.blob(-3.1, .84, -.2, .17, .13, .16, 0x9a845c, 8);
+    on(3); for (const k of [-1, 1]) { g.loft([[1.28, 1.05, k * .2, .07, .08], [1.12, 1.12, k * .36, .008, .008]], 0xc4ae82, { n: 6, s: 1, bump: 0 }); g.loft([[1.32, .82, k * .24, .06, .07], [1.18, .78, k * .4, .008, .008]], 0xc4ae82, { n: 6, s: 1, bump: 0 }); g.stick([1.86, .82, k * .08], [1.92, .8, k * .07], .022, .016, 0x1c1510, 5); } for (let i = 0; i < 9; i++) g.blob(1.3 + (i % 3) * .14, 1.1 - (i % 3) * .035, (Math.floor(i / 3) - 1) * .13, .07, .035, .06, 0x94805a, 5); lips(g, [1.42, .76, .26], [1.93, .69, .08]); eyes(g, 1.56, .95, .235, .03, 0xa8742c, 0x5c4a30); },
+}, band);
+const gallimimus = (band = 0) => dino({
+  spine: [[-2.6, 1.5, 0, .02, .02], [-1.8, 1.45, 0, .06, .07], [-1.0, 1.42, 0, .13, .17], [-.3, 1.42, 0, .23, .31], [.3, 1.42, 0, .22, .3], [.6, 1.6, 0, .13, .18], [.76, 1.98, 0, .075, .09], [.92, 2.4, 0, .062, .07], [1.06, 2.58, 0, .08, .085], [1.24, 2.56, 0, .06, .062], [1.46, 2.5, 0, .025, .03]], cut: [-1.7, -.8, .05, .62, .98],
+  hide: [0xa88a5c, 0x5a4228, 0xe0d0a8], mark: (q, a) => a < 1.3 && Math.sin(q.x * 13) > .5 ? .5 : 0, hind: [-.15, 1.45, .17, .115], feather: 330, scale: 1.02,
+  more: (g, skin, on) => { on(3); lips(g, [1.1, 2.52, .065], [1.44, 2.485, .02], .008); g.loft([[1.26, 2.565, 0, .052, .05], [1.4, 2.53, 0, .034, .036], [1.5, 2.49, 0, .008, .01]], 0x4a3e30, { n: 7, s: 2, bump: 0 }); eyes(g, 1.12, 2.61, .07, .034, 0x8a4a1c, 0x6a5030); for (const k of [-1, 1]) { on(k < 0 ? 12 : 13); g.loft([[.42, 1.32, k * .2, .055, .06], [.2, 1.08, k * .27, .038, .04], [.52, .95, k * .24, .022, .022]], skin, { n: 6, s: 3 }); for (let i = 0; i < 14; i++) g.card(V3(.4 - i * .015, 1.3 - i * .022, k * .27), V3(-.75, -.6, k * .1).normalize(), V3(0, .3, k).normalize(), .13, rr(.3, .48), C(i % 3 ? 0x7a5c38 : 0x4a3420)); } on(-1); for (let i = 0; i < 12; i++) for (const k of [-1, 1]) g.card(V3(-1.7 - i * .075, 1.46, k * .04), V3(-1, 0, k * .5).normalize(), V3(0, 1, 0), .12, .34, C(i % 3 ? 0x8a6c44 : 0x3e2c1a)); },
+}, band);
+const tyrannosaurus = (band = 0) => dino({
+  spine: [[-4.3, 2.05, 0, .03, .03], [-3.2, 1.98, 0, .14, .17], [-2.1, 2.0, 0, .29, .38], [-1.0, 2.1, 0, .48, .66], [-.1, 2.08, 0, .56, .74], [.75, 2.1, 0, .47, .62], [1.2, 2.42, 0, .34, .47], [1.52, 2.75, 0, .3, .4], [1.82, 2.84, 0, .35, .42], [2.2, 2.8, 0, .27, .36], [2.7, 2.7, 0, .18, .28], [3.05, 2.64, 0, .12, .2], [3.16, 2.62, 0, .04, .08]], cut: [-3, -1.5, .1, .95, 1.62],
+  hide: [0x5e5038, 0x2a2218, 0x9c8a68], mark: (q, a) => a < 1.5 && Math.sin(q.x * 4.2 + noise(q.x, q.z * 2) * 5) > .3 ? .65 : 0, hind: [-.35, 2.15, .42, .3], n: 16, scale: 1.14,
+  more: (g, skin, on) => { on(3); lips(g, [1.86, 2.52, .3], [3.1, 2.5, .07], .02); for (const k of [-1, 1]) { g.loft([[1.95, 3.08, k * .24, .05, .06], [2.12, 3.13, k * .22, .055, .07], [2.32, 3.04, k * .17, .03, .04]], 0x6a3420, { n: 7, s: 2, bump: .01 }); g.stick([2.92, 2.78, k * .1], [3.0, 2.76, k * .08], .032, .02, 0x120d0a, 5); g.blob(1.85, 2.66, k * .3, .2, .2, .07, 0x54472f, 8); } for (let i = 0; i < 8; i++) g.blob(2.4 + i * .07, 3.0 - i * .032, 0, .05, .035, .05, 0x443826, 5); eyes(g, 2.12, 2.95, .25, .045, 0xd89a28, 0x33281a);
+    for (const k of [-1, 1]) { on(k < 0 ? 12 : 13); g.loft([[.85, 1.75, k * .34, .1, .11], [.78, 1.5, k * .4, .06, .065], [.98, 1.4, k * .37, .035, .035]], skin, { n: 7, s: 3 }); for (const d of [-.03, .03]) g.stick([.98, 1.4, k * .37 + d], [1.1, 1.33, k * .36 + d], .018, .005, 0x120e0b, 4); } on(-1); for (let i = 0; i < 90; i++) { const x = -1.4 + R() * 2.5; g.card(V3(x, 2.68 + rr(-.05, .05) + Math.max(0, x - .6) * .45, rr(-.12, .12)), V3(-1, .25, 0).normalize(), V3(0, .5, pick([-1, 1])).normalize(), .08, rr(.12, .24), 0x2e251a); } },
+}, band);
+const therizinosaurus = (band = 0) => dino({
+  spine: [[-2.0, 1.75, 0, .03, .03], [-1.4, 1.8, 0, .14, .17], [-.8, 1.88, 0, .34, .42], [-.15, 2.0, 0, .52, .66], [.4, 2.3, 0, .42, .54], [.75, 2.75, 0, .22, .28], [.95, 3.2, 0, .13, .15], [1.12, 3.55, 0, .11, .12], [1.3, 3.66, 0, .115, .12], [1.5, 3.6, 0, .08, .085], [1.72, 3.52, 0, .03, .04]], cut: [-1.4, -.7, .0, .65, 1.2],
+  hide: [0x8a7a5a, 0x3c3426, 0xc4b48c], mark: (q, a) => a < 1.6 && noise(q.x * 4, q.y * 3) > .55 ? .5 : 0, hind: [-.2, 1.8, .33, .23], feather: 560, scale: 1.0,
+  more: (g, skin, on) => { on(3); lips(g, [1.3, 3.57, .1], [1.7, 3.5, .03], .009); g.loft([[1.52, 3.6, 0, .065, .07], [1.74, 3.5, 0, .015, .02]], 0x4a4034, { n: 7, s: 2, bump: 0 }); eyes(g, 1.36, 3.7, .1, .03, 0xa8642c, 0x4a3e2a); for (const k of [-1, 1]) { on(k < 0 ? 12 : 13); g.loft([[.5, 2.25, k * .36, .12, .13], [.5, 1.75, k * .5, .08, .09], [.95, 1.6, k * .46, .06, .06]], skin, { n: 8, s: 3 }); for (let i = 0; i < 22; i++) g.card(V3(.52 + rr(-.1, .1), 2.2 - i * .028, k * .52), V3(-.55, -.8, k * .15).normalize(), V3(0, .2, k).normalize(), .15, rr(.32, .5), C(i % 3 ? 0x7a6a4a : 0x3c3426)); for (const d of [-.07, 0, .07]) g.loft([[.95, 1.6, k * .46 + d, .035, .035], [1.3, 1.45, k * .46 + d * 1.5, .028, .03], [1.6, 1.12, k * .46 + d * 1.8, .005, .006]], 0x2a231b, { n: 5, s: 3, bump: 0 }); } },
+}, band);
+/** A flying reptile. It has no legs to walk on here: it always flies. */
+function pteranodon(band = 0): Model {
+  const g = new Geo(), bones: Bone[] = [["body", -1, [0, 0, 0]], ["neck", 0, [.35, .06, 0]], ["head", 1, [.72, .24, 0]], ["wingL", 0, [.16, .05, -.13]], ["tipL", 3, [.22, .05, -1.35]], ["wingR", 0, [.16, .05, .13]], ["tipR", 5, [.22, .05, 1.35]]], F: ColorFn = (_t, a, q) => C(a < 1.4 ? 0x6e5c48 : 0xd0c0a0).multiplyScalar(.7 + noise(q.x * 12, q.z * 12 + q.y * 9) * .55);
+  g.skin = v => chain(v.x, 0, [.35, .1, 1], [.7, .06, 2]); g.loft([[-.55, .02, 0, .02, .02], [-.3, .02, 0, .1, .1], [.1, .03, 0, .15, .16], [.35, .07, 0, .1, .11], [.6, .18, 0, .07, .075], [.75, .25, 0, .08, .09], [.92, .24, 0, .06, .075], [1.25, .17, 0, .03, .045], [1.75, .07, 0, .006, .01]], F, { n: 9, s: 4 });
+  if (band) g.loft([[.4, .09, 0, .115, .125], [.52, .14, 0, .1, .11]], band, { n: 9, s: 1, bump: 0 });
+  g.skin = () => [2, 2, 0]; g.loft([[.86, .32, 0, .03, .05], [.6, .48, 0, .025, .07], [.3, .62, 0, .018, .05], [.05, .7, 0, .005, .01]], t => C(0xc85a24).lerp(C(0x5a2414), t), { n: 7, s: 3, bump: 0 }); lips(g, [.86, .2, .06], [1.7, .07, .008], .007); eyes(g, .86, .28, .062, .022, 0xe0a030, 0x4a3a2a);
+  for (const [k, W] of [[-1, 3], [1, 5]] as const) { g.skin = v => chain(Math.abs(v.z), W, [1.35, .12, W + 1]); const M: ColorFn = (_t, _a, q) => C(0x8a6a48).lerp(C(0x4e3826), Math.min(1, Math.abs(q.z) / 2.8)).multiplyScalar(.75 + noise(q.x * 9, q.z * 5) * .5);
+    g.loft([[-.12, .03, k * .1, .4, .012], [-.02, .05, k * .7, .3, .012], [.03, .05, k * 1.35, .24, .012], [-.25, .04, k * 2.1, .15, .01], [-.62, .02, k * 2.85, .02, .006]], M, { up: [0, 1, 0], n: 10, s: 5, bump: 0 }); g.stick([.2, .06, k * .12], [.27, .07, k * 1.35], .042, .032, 0x6a543c); g.stick([.27, .07, k * 1.35], [-.58, .03, k * 2.85], .03, .008, 0x5a4632);
+    g.skin = () => [0, 0, 0]; g.stick([-.4, 0, k * .07], [-.85, -.06, k * .14], .035, .014, 0x5a4a38, 5); }
+  return { parts: [{ name: "mesh", geo: g.build(), at: [0, 0, 0] }], bones, scale: 1.2 };
+}
+
+/** Everything the game can draw. The asset viewer lists whatever is in here. A model is only built when it is first needed. */
 export function makeModels(): Record<string, Model> {
+  const lazy: Record<string, Model> = {}, add = (name: string, make: () => Model) => { let m: Model | undefined; Object.defineProperty(lazy, name, { enumerable: true, get: () => m ??= make() }); };
   const baby = raptor(0xb09c74, 0x5a4a36, 0xd8c8a4, 0x9a6c40);
-  return {
+  Object.assign(lazy, {
     girl: person(0xb08a58, 0x3a2216, 0xb07c56, "bare", 0, true), boy: person(0x6a4a30, 0x1c1512, 0xa47250, "bare"), foeGirl: person(0x54565a, 0x14100e, 0x94664a, "bare", 0, true), foeBoy: person(0x3e4044, 0x0e0b0a, 0x8c6044, "bare"),
     gatherer: person(0xa57c4c, 0x3a2216, 0xb07c56, "none", 0, true), hunter: person(0x5e4028, 0x1c1512, 0x9c6a48, "spear"),
     foeGatherer: person(0x4a4c50, 0x14100e, 0x94664a, "none", 0xb01c1c, true), foeHunter: person(0x34363a, 0x0e0b0a, 0x8c6044, "spear", 0xc41e1e),
     raptor: raptor(0x9a7a54, 0x35291f, 0xccb890, 0xa84428, 0xe8a030), foeRaptor: raptor(0x5a5450, 0x1c1816, 0x8c8478, 0x8c1818, 0xb01c1c), wildRaptor: raptor(0x7c7048, 0x2c2a1c, 0xb0a47c, 0x4c6a70), baby: { ...baby, scale: .48 },
     tree0: tree(), tree1: tree(), tree2: treefern(), tree3: treefern(), berry: berry(), rock0: rock(1.05), rock1: rock(1.15), fern: fern(),
     fire: campfire(), hut: hut(0xc87828), foeHut: hut(0x9c1e1e), pen: pen(0xc87828), nest: nest(), egg: egg(),
-  };
+  }); for (const [name, make] of Object.entries({ trike: triceratops, galli: gallimimus, para: parasaurolophus, anky: ankylosaurus, theri: therizinosaurus, ptera: pteranodon, rex: tyrannosaurus })) { add(name, () => make()); add(name + "Tame", () => make(0xf08a2c)); add(name + "Foe", () => make(0xb01c1c)); }
+  add("wall", wall); add("gate", () => gate(0xc87828)); add("foeGate", () => gate(0x9c1e1e)); return lazy;
 }

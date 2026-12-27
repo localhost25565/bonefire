@@ -1,8 +1,8 @@
 // All numbers that shape how the game feels. Debug controls change them live.
 export const DEFAULTS = {
-  gathererSpeed: 2.8, hunterSpeed: 3.0, raptorSpeed: 5.0, babySpeed: 2.2,
-  gathererHp: 45, hunterHp: 75, raptorHp: 100,
-  gathererDamage: 4, hunterDamage: 11, raptorDamage: 15, wildDamage: 9,
+  gathererSpeed: 2.8, hunterSpeed: 3.0, babySpeed: 2.2,
+  gathererHp: 45, hunterHp: 75,
+  gathererDamage: 4, hunterDamage: 11, wildPower: .6,
   hunterRange: 4.6, meleeRange: 1.3,
   windUp: 0.3, attackEvery: 1.1,
   gatherFood: 1.6, gatherWood: 1.3, gatherStone: 1.0, carry: 10,
@@ -20,4 +20,21 @@ export const COST: Record<string, Cost> = {
   egg: { food: 40, wood: 0, stone: 0 },
   hut: { food: 0, wood: 50, stone: 0 },
   pen: { food: 0, wood: 40, stone: 20 },
+  wall: { food: 0, wood: 5, stone: 0 },
+  gate: { food: 0, wood: 25, stone: 10 },
+};
+/** Seconds one gatherer needs to build it. */
+export const BUILD: Record<string, number> = { hut: 12, pen: 12, wall: 2.2, gate: 6 };
+export type Species = "raptor" | "trike" | "galli" | "para" | "anky" | "theri" | "ptera" | "rex";
+/** r = body radius, long = extra reach, wall = damage to walls and gates, tall = height for labels, leg = hip height. */
+export type Dino = { name: string; job: string; hp: number; speed: number; power: number; r: number; long: number; wall: number; tall: number; leg: number; guards: number; eggs: number; armor?: number; flies?: boolean; steals?: boolean; gives?: "food" | "wood" };
+export const DINO: Record<Species, Dino> = {
+  raptor: { name: "Utahraptor", job: "fast attacker", hp: 100, speed: 5, power: 15, r: .7, long: 0, wall: .4, tall: 2.5, leg: 1.2, guards: 1, eggs: 2 },
+  trike: { name: "Triceratops", job: "breaks walls and tents", hp: 260, speed: 2.7, power: 17, r: 1.25, long: 1, wall: 4, tall: 3.2, leg: 1.5, guards: 1, eggs: 2 },
+  galli: { name: "Gallimimus", job: "the fastest, and steals eggs", hp: 65, speed: 7, power: 5, r: .6, long: .2, wall: .3, tall: 3, leg: 1.45, guards: 2, eggs: 2, steals: true },
+  para: { name: "Parasaurolophus", job: "carries lots of berries and hears raiders early", hp: 170, speed: 3.6, power: 6, r: 1.05, long: .8, wall: .4, tall: 3.3, leg: 1.6, guards: 2, eggs: 2, gives: "food" },
+  anky: { name: "Ankylosaurus", job: "armored guard", hp: 230, speed: 2.3, power: 22, r: 1.2, long: .9, wall: 1, tall: 2.1, leg: 1.1, guards: 1, eggs: 2, armor: .5 },
+  theri: { name: "Therizinosaurus", job: "cuts lots of wood", hp: 210, speed: 2.8, power: 19, r: .95, long: .8, wall: .6, tall: 4.1, leg: 1.8, guards: 1, eggs: 2, gives: "wood" },
+  ptera: { name: "Pteranodon", job: "flies over water and walls", hp: 60, speed: 6, power: 7, r: .6, long: .4, wall: .2, tall: 3.4, leg: 1, guards: 2, eggs: 2, flies: true },
+  rex: { name: "T. rex", job: "the strongest fighter", hp: 620, speed: 3.5, power: 44, r: 1.45, long: 1.7, wall: 2, tall: 4.1, leg: 2.3, guards: 1, eggs: 1 },
 };
