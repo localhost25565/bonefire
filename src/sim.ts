@@ -257,9 +257,9 @@ export class Sim {
     if (by && t.hp > 0 && grown(t) && t.kind !== "gatherer" && (t.order === "idle" || (t.order === "attack" && !isUnit(this.get(t.target) ?? t)))) this.order(t, "attack", by.id, t.x, t.z, true);
     if (t.hp > 0) return; this.events.push({ t: "die", x: t.x, z: t.z, team: t.team, kind: t.kind }); if (t.hasEgg) this.add("egg", WILD, t.x, t.z);
     if ((t.kind === "gatherer" || t.kind === "hunter") && !this.list(e => e.team === t.team && e.kind === t.kind && e.hp > 0).length) { // a tribe needs both to go on
-      if (t.team === PLAYER) { this.over = "lose"; this.why = t.kind === "gatherer" ? "gatherers" : "hunters"; } else if (t.kind === "gatherer") this.leave();
+      if (t.team === PLAYER) { this.over = "lose"; this.why = t.kind === "gatherer" ? "gatherers" : "hunters"; } else if (t.kind === "gatherer") this.leave(by?.team === PLAYER);
     }
-    if (t.kind === "fire") { this.over = t.team === PLAYER ? "lose" : "win"; if (t.team === ENEMY) for (const k of ["food", "wood", "stone"] as const) this.res[0]![k] += this.res[1]![k]; }
+    if (t.kind === "fire") { this.over = t.team === PLAYER ? "lose" : "win"; if (t.team === ENEMY) this.loot(); }
     if (t.kind === "hut" && by && by.team < 2) { this.res[by.team]!.food += 40; this.res[by.team]!.wood += 30; if (by.team === PLAYER) this.events.push({ t: "msg", x: t.x, z: t.z, text: "Tent raided: +40 food, +30 wood" }); }
     this.remove(t);
   }
@@ -298,10 +298,13 @@ export class Sim {
     }
   }
   // ---- the other tribe
-  /** Without gatherers they cannot live here: they drop what they have and walk off the map. */
-  private leave() {
+  /** Offline, a beaten tribe gives up everything. Online raids between players should only take a part. */
+  private loot() { const l = this.res[ENEMY]!, r = this.res[PLAYER]!, f = this.fire(PLAYER); r.food += l.food; r.wood += l.wood; r.stone += l.stone; this.res[ENEMY] = { food: 0, wood: 0, stone: 0 }; return { ...l, home: f }; }
+  /** Without gatherers they cannot live here: everything they built goes, and they walk off the map. */
+  private leave(raided: boolean) {
     this.gone = true; const f = this.fire(ENEMY); this.events.push({ t: "msg", x: f?.x ?? 0, z: f?.z ?? 0, text: "The other tribe lost its last gatherer and is leaving" });
-    for (const e of this.list(e => e.team === ENEMY)) { if (isBuilding(e)) { e.eggs.forEach((_, i) => this.add("egg", WILD, e.x - 1.5 + i * 1.2, e.z + 2)); this.events.push({ t: "die", x: e.x, z: e.z, team: ENEMY, kind: e.kind }); this.remove(e); } }
+    if (raided) { const l = this.loot(), n = this.list(e => e.team === ENEMY && isBuilding(e)).reduce((a, e) => a + e.eggs.length, 0); for (let i = 0; i < n; i++) l.home?.eggs.push(K.hatchTime + i * 12); this.events.push({ t: "msg", x: 0, z: 0, text: `You took everything: ${l.food} food, ${l.wood} wood, ${l.stone} stone${n ? `, ${n} egg${n > 1 ? "s" : ""}` : ""}` }); }
+    for (const e of this.list(e => e.team === ENEMY)) { if (isBuilding(e)) { this.events.push({ t: "die", x: e.x, z: e.z, team: ENEMY, kind: e.kind }); this.remove(e); } }
     for (const e of this.list(e => e.team === ENEMY && e.hp > 0)) { this.order(e, "move", 0, SIZE - 2, 2); e.back = e.age + 40; }
   }
   private tribe() {

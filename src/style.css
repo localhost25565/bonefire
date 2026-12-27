@@ -23,7 +23,7 @@ button:focus-visible{outline:3px solid transparent;z-index:1;filter:brightness(1
 .res b{font:28px/1 "Jersey 15",monospace;color:var(--bone);min-width:2.2ch}
 #goal{font:22px/1.15 "Jersey 15",monospace;color:var(--bone);position:absolute;left:max(8px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 64px);max-width:min(410px,70vw);text-align:left;display:flex;gap:12px;align-items:center;border-width:12px 16px;border-image-width:16px;padding:0}
 #log{position:absolute;left:50%;top:150px;transform:translateX(-50%);display:grid;gap:4px;justify-items:center;pointer-events:none;width:min(480px,90vw)}
-#log p{margin:0;text-align:center;border-width:12px 18px;border-image-width:16px}
+#log p{margin:0;text-wrap:balance;text-align:center;border-width:12px 18px;border-image-width:16px}
 #log .bad{border-image-source:url("../art/ui/main.png")}
 #mapBox{position:absolute;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));border:16px solid transparent;border-image:url("../art/ui/frame.png") 8 fill/16px/0 repeat;image-rendering:pixelated}
 #map{display:block;width:160px;height:160px;box-shadow:0 0 0 2px #140b08;image-rendering:pixelated;cursor:pointer;touch-action:none}
