@@ -1,7 +1,7 @@
 // PROTOTYPE: built to answer one question, "Is it fun to steal eggs, tame raptors and raid?"
 import { Sim, SIZE, TICK, PLAYER, ENEMY, WILD, isUnit, isBuilding, isWall, grown, line, gateTiles, gives, type Ent, type Kind, type Building } from "./sim.ts";
 import { COST, DINO, K, type Species } from "./constants.ts";
-import { View } from "./view.ts";
+import { View, ZOOM } from "./view.ts";
 import { icon, paintIcons } from "./icons.ts";
 import { settings, save } from "./settings.ts";
 import { play, hear, nature, music, wake, volume } from "./sound.ts";
@@ -72,11 +72,11 @@ function moveGhost(p: { x: number; y: number }, from?: { x: number; y: number })
   if (!placing) return; const { x, z } = snap(p.x, p.y); if (placing === "wall") { const a = from ? snap(from.x, from.y) : { x, z }; let wood = sim.res[0]!.wood; view.tiles = line(a.x, a.z, x, z).map(([X, Z]) => { const ok = sim.canBuild("wall", X, Z) && wood >= COST.wall!.wood; if (ok) wood -= COST.wall!.wood; return { x: X, z: Z, ok }; }); return; }
   if (!view.ghost) return; view.ghost.mesh.position.set(x, 0, z); const turn = placing === "gate" && gateTurn(x, z); view.ghost.mesh.rotation.y = turn ? Math.PI / 2 : 0; view.ghost.ok = sim.canBuild(placing, x, z, turn); if (placing === "gate") view.tiles = gateTiles(x, z, turn).map(([X, Z]) => ({ x: X, z: Z, ok: view.ghost!.ok }));
 }
-const keys = new Set<string>(); let tabbing = false; // moving through the buttons with Tab? Then Enter and Space press the button
+const keys = new Set<string>(); let tabbing = false; // moving through the buttons with Tab? Then Space presses the button
 window.addEventListener("keydown", e => { if (e.key === "Tab") tabbing = true; }, true); window.addEventListener("pointerdown", () => tabbing = false, true);
 window.addEventListener("keydown", e => {
   if (e.key === "Escape") { if (menu.open) return; e.preventDefault(); if (placing) stopPlacing(); else if (view.selected.size) select([]); else if (game.started) pause(); return; } if (menu.open || !game.started || e.ctrlKey || e.metaKey || (e.target instanceof HTMLInputElement)) return; const k = e.key.toLowerCase(); keys.add(k);
-  if (e.repeat) return; if (k === "c") pair("family"); if (k === "e") pair("breed"); if (k === "b") startPlacing("hut"); if (k === "p") startPlacing("pen"); if (k === "l") startPlacing("wall"); if (k === "g") startPlacing("gate"); if (k === "t") family(); if (k === "r" && placing) { turned = !turned; moveGhost(mouse); } if (k === "delete" || k === "backspace") remove(); if (k === "f") fighters(); if (k === "i") idle(); if ((k === "enter" || k === " ") && !(e.target instanceof HTMLButtonElement && tabbing)) { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); look(sim.fire(PLAYER) ?? { x: 14, z: 58 }); }
+  if (e.repeat) return; if (k === "c") pair("family"); if (k === "e") pair("breed"); if (k === "b") startPlacing("hut"); if (k === "p") startPlacing("pen"); if (k === "l") startPlacing("wall"); if (k === "g") startPlacing("gate"); if (k === "t") family(); if (k === "r" && placing) { turned = !turned; moveGhost(mouse); } if (k === "delete" || k === "backspace") remove(); if (k === "f") fighters(); if (k === "i") idle(); if (k === " " && !(e.target instanceof HTMLButtonElement && tabbing)) { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); view.zoom = ZOOM; look(sim.fire(PLAYER) ?? { x: 14, z: 58 }); }
 });
 window.addEventListener("keyup", e => keys.delete(e.key.toLowerCase())); addEventListener("blur", () => keys.clear()); addEventListener("resize", () => view.resize());
 document.addEventListener("visibilitychange", () => { if (document.hidden && game.started && !menu.open) pause(); });
@@ -133,7 +133,7 @@ const toMap = (e: PointerEvent) => { const r = map.getBoundingClientRect(); view
 let back: (() => void) | undefined, tuning = false; // where Esc goes, and whether the settings are open
 function open(html: string, buttons: [string, () => void, boolean?][]) { back = undefined; tuning = false; menu.classList.remove("wide"); menu.innerHTML = html + `<div class="card"><div class="row"></div></div>`; const body = menu.querySelector("[data-body]"), card = menu.querySelector(".card")!; if (body) card.prepend(body); for (const [t, f, m] of buttons) { const b = document.createElement("button"); b.textContent = t; if (m) { b.className = "main"; b.autofocus = true; } b.onclick = f; card.querySelector(".row")!.append(b); } game.paused = true; if (!menu.open) menu.showModal(); }
 const close = () => { menu.close(); (document.activeElement as HTMLElement | null)?.blur(); game.paused = false; tuning = false; }; menu.addEventListener("cancel", e => { e.preventDefault(); if (back) back(); else if (game.started && !sim.over) close(); });
-const help = () => touch ? "<ul><li><b>Tap</b> Select, then give an order</li><li><b>Drag</b> Look around</li><li><b>Pinch</b> Zoom</li><li><b>Group</b> Select many people</li></ul>" : "<ul><li><b>Click or drag</b> Select your people</li><li><b>Right-click</b> Give an order</li><li><b>WASD or arrows</b> Look around</li><li><b>Scroll</b> Zoom</li><li><b>Enter or Space</b> Go to your tribe</li></ul>";
+const help = () => touch ? "<ul><li><b>Tap</b> Select, then give an order</li><li><b>Drag</b> Look around</li><li><b>Pinch</b> Zoom</li><li><b>Group</b> Select many people</li></ul>" : "<ul><li><b>Click or drag</b> Select your people</li><li><b>Right-click</b> Give an order</li><li><b>WASD or arrows</b> Look around</li><li><b>Scroll</b> Zoom</li><li><b>Space</b> Go to your tribe, normal zoom</li></ul>";
 function title() { open(`<img src="${logo}" width="1728" height="1020" alt="Bonefire"><div data-body><p>Gather, steal eggs from wild nests, tame dinosaurs, and put out the other tribe's fire. You start over if your fire goes out, or if you have no gatherer or no hunter left.</p>${help()}</div>`, [["Play", start, true], ["Settings", () => options(title)]]); }
 function start() { game.started = true; for (const id of ["top", "goal", "mapBox", "bar"]) $(id).hidden = false; close(); select(mine("gatherer")); mapBase(); }
 function pause() { open(`<div data-body><h2>Paused</h2>${help()}<p>World number: ${sim.seed}</p></div>`, [["Keep playing", close, true], ["Settings", () => options(pause)], ["Same world again", () => restart(sim.seed)], ["New world", () => restart()]]); }

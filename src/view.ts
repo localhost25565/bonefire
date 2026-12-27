@@ -22,10 +22,13 @@ if(e*range>.85)a=a*.45+vec3(.02,.015,.025);
 gl_FragColor=vec4(floor(a*31.+.5)/31.,1.);}`,
 };
 
+/** The zoom you start with, and the one Space goes back to. */
+export const ZOOM = 22;
+
 export class View {
   gl: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 120);
   over: HTMLCanvasElement; g2: CanvasRenderingContext2D; models = makeModels(); looks = new Map<number, Look>();
-  W = 640; H = 360; pixel = 2; zoom = 22; cx = 14; cz = 58; selected = new Set<number>(); hover = 0;
+  W = 640; H = 360; pixel = 2; zoom = ZOOM; cx = 14; cz = 58; selected = new Set<number>(); hover = 0;
   private rt: THREE.WebGLRenderTarget; private post: THREE.ShaderMaterial; private quad = new THREE.Scene(); private qcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private sun = new THREE.DirectionalLight(); private sky = new THREE.HemisphereLight(); private fires: THREE.PointLight[] = []; private flames: THREE.InstancedMesh; private land?: THREE.Group;
   private faded = material.clone(); private frame = 0; private shots: { a: THREE.Vector3; b: THREE.Vector3; t: number; m: THREE.Mesh }[] = []; private puffs: { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; c: string; g?: number; size?: number; heart?: boolean; smoke?: number }[] = []; private words: { x: number; z: number; t: number; s: string; c: string }[] = []; private rings: { x: number; z: number; t: number; c: string; r: number }[] = []; private cuts: { x: number; z: number; t: number; a: number }[] = []; private jolt = 0; private fume = 0; private alarm = 9;
