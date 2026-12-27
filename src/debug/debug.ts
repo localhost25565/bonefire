@@ -2,10 +2,11 @@
 import { DEFAULTS, K } from "../constants.ts";
 import { ENEMY, PLAYER, WILD } from "../sim.ts";
 import type { game as Game } from "../main.ts";
+import * as sound from "../sound.ts";
 import assetViewer from "./asset-viewer.ts";
 
 export default function debug(game: typeof Game) {
-  Object.assign(window, { game }); if (new URLSearchParams(location.search).has("assets")) return assetViewer(game.view.models);
+  Object.assign(window, { game, sound }); if (new URLSearchParams(location.search).has("assets")) return assetViewer(game.view.models);
   const box = document.createElement("aside"); box.hidden = true; box.setAttribute("aria-label", "Debug controls"); box.style.cssText = "position:absolute;right:12px;top:76px;width:320px;max-height:calc(100% - 290px);overflow:auto;background:#140e0c;padding:14px;display:grid;gap:8px;font-size:16px;z-index:3"; const toggle = () => { box.hidden = !box.hidden; box.style.display = box.hidden ? "none" : "grid"; }; box.style.display = "none";
   const h = document.createElement("b"); h.textContent = "Debug controls"; const info = document.createElement("span"); box.append(h, info); setInterval(() => { if (!box.hidden) info.textContent = `${game.fps.toFixed(0)} FPS, ${game.view.gl.info.render.triangles} triangles drawn, world ${game.sim.seed}, ${game.sim.t.toFixed(0)} s`; }, 300);
   const btn = (t: string, f: () => void) => { const b = document.createElement("button"); b.textContent = t; b.style.cssText = "font:inherit;min-height:44px"; b.onclick = f; box.append(b); return b; }, fire = () => game.sim.fire(PLAYER)!;

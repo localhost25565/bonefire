@@ -14,7 +14,7 @@ export type Ent = {
   cool: number; wind: number; moving: boolean; age: number;
   eggs: number[]; queue: string[]; progress: number; left: number; home: number; variant: number; auto: boolean;
 };
-export type Event = { t: "hit" | "die" | "hatch" | "tame" | "grow" | "steal" | "save" | "raid" | "built" | "msg" | "throw"; x: number; z: number; text?: string; team?: number; x2?: number; z2?: number };
+export type Event = { t: "hit" | "die" | "hatch" | "tame" | "grow" | "steal" | "save" | "raid" | "built" | "msg" | "throw" | "gain" | "born"; x: number; z: number; text?: string; team?: number; x2?: number; z2?: number; kind?: Kind; by?: Kind; res?: "food" | "wood" | "stone"; n?: number };
 export type Command =
   | { t: "move"; ids: number[]; x: number; z: number }
   | { t: "act"; ids: number[]; target: number }
@@ -208,7 +208,7 @@ export class Sim {
       case "return": {
         if (!own) return this.idle(e); if (!this.approach(e, own, 2.5)) return;
         if (e.hasEgg) { e.hasEgg = false; own.eggs.push(K.hatchTime); if (e.team === PLAYER) this.stats.stolen++; this.events.push({ t: "save", x: own.x, z: own.z, team: e.team, text: e.team === PLAYER ? "Egg safe by the fire" : undefined }); }
-        if (e.carry) { this.res[e.team]![e.carry] += Math.round(e.amount); e.amount = 0; const back = e.home; e.home = 0; if (back && e.kind === "gatherer") { const c = e.carry; this.order(e, "gather", back); e.carry = c; return; } } return this.idle(e);
+        if (e.carry) { this.res[e.team]![e.carry] += Math.round(e.amount); this.events.push({ t: "gain", x: own.x, z: own.z, team: e.team, res: e.carry, n: Math.round(e.amount) }); e.amount = 0; const back = e.home; e.home = 0; if (back && e.kind === "gatherer") { const c = e.carry; this.order(e, "gather", back); e.carry = c; return; } } return this.idle(e);
       }
       case "steal": {
         const has = t && (t.kind === "egg" || t.eggs.length); if (!t || !has || e.hasEgg) return this.idle(e);
@@ -240,9 +240,9 @@ export class Sim {
     if (this.approach(e, t, reach) && e.cool <= 0) e.wind = K.windUp;
   }
   hurt(t: Ent, d: number, by?: Ent) {
-    t.hp -= d; this.events.push({ t: "hit", x: t.x, z: t.z, team: t.team });
+    t.hp -= d; this.events.push({ t: "hit", x: t.x, z: t.z, team: t.team, kind: t.kind, by: by?.kind });
     if (by && t.hp > 0 && isUnit(t) && t.kind !== "baby" && t.kind !== "gatherer" && (t.order === "idle" || (t.order === "attack" && !isUnit(this.get(t.target) ?? t)))) this.order(t, "attack", by.id, t.x, t.z, true);
-    if (t.hp > 0) return; this.events.push({ t: "die", x: t.x, z: t.z, team: t.team }); if (t.hasEgg) this.add("egg", WILD, t.x, t.z);
+    if (t.hp > 0) return; this.events.push({ t: "die", x: t.x, z: t.z, team: t.team, kind: t.kind }); if (t.hasEgg) this.add("egg", WILD, t.x, t.z);
     if (t.kind === "fire") { this.over = t.team === PLAYER ? "lose" : "win"; if (t.team === ENEMY) for (const k of ["food", "wood", "stone"] as const) this.res[0]![k] += this.res[1]![k]; }
     if (t.kind === "hut" && by && by.team < 2) { this.res[by.team]!.food += 40; this.res[by.team]!.wood += 30; if (by.team === PLAYER) this.events.push({ t: "msg", x: t.x, z: t.z, text: "Hut raided: +40 food, +30 wood" }); }
     this.remove(t);
@@ -264,7 +264,7 @@ export class Sim {
   private building(e: Ent) {
     if (e.kind !== "fire") return;
     if (e.team === PLAYER && !e.queue.length && !this.list(u => u.team === PLAYER && u.kind === "gatherer").length) { e.queue.push("gatherer"); this.events.push({ t: "msg", x: e.x, z: e.z, text: "No gatherers left. A new one is on the way" }); } // never stuck without one
-    if (e.queue.length) { e.work += TICK; if (e.work >= TRAIN_TIME[e.queue[0]!]!) { e.work = 0; const k = e.queue.shift() as Kind, a = this.rand() * 6.28; for (let r = 2.4; r < 7; r += .4) { const x = e.x + Math.cos(a + r * 3) * r, z = e.z + Math.sin(a + r * 3) * r; if (this.free(x, z)) { this.add(k, e.team, x, z); break; } } } }
+    if (e.queue.length) { e.work += TICK; if (e.work >= TRAIN_TIME[e.queue[0]!]!) { e.work = 0; const k = e.queue.shift() as Kind, a = this.rand() * 6.28; for (let r = 2.4; r < 7; r += .4) { const x = e.x + Math.cos(a + r * 3) * r, z = e.z + Math.sin(a + r * 3) * r; if (this.free(x, z)) { this.add(k, e.team, x, z); this.events.push({ t: "born", x, z, team: e.team, kind: k }); break; } } } }
     if (e.team !== PLAYER && e.eggs.some(x => x > 1e5)) { /* hoarded eggs stay eggs */ }
     for (let i = e.eggs.length - 1; i >= 0; i--) { e.eggs[i]! -= TICK; if (e.eggs[i]! > 0) continue; e.eggs.splice(i, 1); this.stats.hatched += e.team === PLAYER ? 1 : 0; this.events.push({ t: "hatch", x: e.x + 2, z: e.z + 1, team: e.team }); if (e.team === PLAYER) this.add("baby", WILD, e.x + 2, e.z + 1.4, { home: e.id }); else this.add("raptor", e.team, e.x + 2, e.z + 1.8); }
   }

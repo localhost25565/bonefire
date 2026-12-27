@@ -45,7 +45,7 @@ dialog{border:0;padding:0;background:transparent;color:inherit;width:min(700px,9
 dialog[open]{display:flex;flex-direction:column;align-items:center}
 dialog::backdrop{background:rgba(14,9,8,.6)}
 dialog img:not(.ico){width:min(100%,697px);height:auto;flex:0 1 auto;min-height:110px;object-fit:contain;image-rendering:pixelated;display:block;margin-bottom:-6px;position:relative}
-dialog .card{flex:none;padding:6px 14px 8px;width:600px;max-width:100%}
+dialog .card{flex:none;padding:6px 8px 8px;width:680px;max-width:100%}
 dialog h1,dialog h2{font:400 40px/1.1 "Jersey 15",monospace;color:#ffb35a;margin:0 0 14px;text-wrap:balance}
 dialog p{margin:0 auto 14px;max-width:52ch;text-wrap:balance}
 dialog ul{list-style:none;margin:0 auto 14px;padding:0;display:grid;gap:5px;width:fit-content;text-align:left}
@@ -71,3 +71,14 @@ body{font-size:20px}
 #acts small{font-size:18px;gap:5px}#acts small .ico{width:14px;height:14px}
 dialog li{grid-template-columns:4.5em auto}
 }
+/* Settings */
+.set{display:grid;grid-template-columns:auto minmax(120px,220px) 4ch;gap:2px 16px;align-items:center;justify-content:center;text-align:left;margin-bottom:4px}
+.set output{text-align:right}
+.set input{appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:0;background:linear-gradient(var(--ember),var(--ember)) 0 50%/var(--at) 8px no-repeat,linear-gradient(#140b08,#140b08) 0 50%/100% 12px no-repeat;cursor:pointer}
+.set input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:28px;background:var(--bone);border:0;border-radius:0;box-shadow:inset -4px -4px 0 #b89a6c,0 0 0 3px #140b08}
+.set input::-moz-range-thumb{width:20px;height:28px;background:var(--bone);border:0;border-radius:0;box-shadow:inset -4px -4px 0 #b89a6c,0 0 0 3px #140b08}
+.check{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px;max-width:400px;margin:auto;text-align:left;cursor:pointer}
+.check input{appearance:none;-webkit-appearance:none;width:28px;height:28px;margin:0;flex:none;background:#140b08;border:4px solid #140b08;box-shadow:0 0 0 2px var(--lip);cursor:pointer}
+.check input:checked{background:var(--ember)}
+.check input:checked::after{content:"";display:block;width:6px;height:12px;margin:0 auto;border:solid #140b08;border-width:0 4px 4px 0;transform:rotate(45deg)}
+.set input:focus-visible,.check input:focus-visible{outline:3px solid #ffd873;outline-offset:3px}
