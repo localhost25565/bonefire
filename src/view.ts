@@ -2,10 +2,11 @@
 import * as THREE from "three";
 import { Sim, SIZE, PLAYER, ENEMY, WILD, RADIUS, isUnit, isBuilding, type Ent } from "./sim.ts";
 import { K } from "./constants.ts";
-import { makeModels, material, twoSided, noise, type Model } from "./models.ts";
+import { makeModels, material, twoSided, noise, assemble, buildable } from "./models.ts";
+import { posePerson, poseRaptor, still, beat, HIT, type Motion, type Work } from "./rig.ts";
 
 const C = (c: number) => new THREE.Color(c);
-type Look = { root: THREE.Group; parts: Record<string, THREE.Mesh>; model: string; x: number; z: number; px: number; pz: number; dir: number; step: number; egg?: THREE.Mesh; ring?: THREE.Mesh; eggs: THREE.Mesh[]; flash: number };
+type Look = { root: THREE.Group; parts: Record<string, THREE.Object3D>; model: string; m: Motion; unit: boolean; beat: number; prog: number; site?: ReturnType<typeof buildable>; dead?: number; fade?: THREE.MeshLambertMaterial; x: number; z: number; px: number; pz: number; dir: number; step: number; egg?: THREE.Mesh; ring?: THREE.Mesh; eggs: THREE.Mesh[]; flash: number };
 const POST = {
   vertexShader: "varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}",
   fragmentShader: `varying vec2 v;uniform sampler2D c,d;uniform vec2 s;uniform float range,expo;
@@ -37,7 +38,7 @@ export class View {
     this.flames = new THREE.InstancedMesh(new THREE.CircleGeometry(.5, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), 140); this.flames.frustumCulled = false; this.scene.add(this.flames);
     this.resize(); this.reset(sim);
   }
-  reset(sim: Sim) { this.sim = sim; for (const l of this.looks.values()) this.scene.remove(l.root); this.looks.clear(); this.selected.clear(); if (this.land) this.scene.remove(this.land); this.land = this.makeLand(); this.scene.add(this.land); const f = sim.fire(PLAYER)!; this.cx = f.x; this.cz = f.z; }
+  reset(sim: Sim) { this.sim = sim; for (const [id, l] of this.looks) this.drop(id, l); this.selected.clear(); if (this.land) this.scene.remove(this.land); this.land = this.makeLand(); this.scene.add(this.land); const f = sim.fire(PLAYER)!; this.cx = f.x; this.cz = f.z; }
   resize() {
     const d = devicePixelRatio || 1, w = Math.round(innerWidth * d), h = Math.round(innerHeight * d); this.pixel = Math.max(2, Math.round(Math.min(h, w * .8) / 360)); this.W = Math.ceil(w / this.pixel); this.H = Math.ceil(h / this.pixel);
     this.gl.setSize(this.W, this.H, false); this.rt.setSize(this.W, this.H); this.post.uniforms.s!.value.set(this.W, this.H); this.over.width = this.W; this.over.height = this.H; for (const c of [this.gl.domElement, this.over]) { c.style.width = this.W * this.pixel / d + "px"; c.style.height = this.H * this.pixel / d + "px"; }
@@ -61,31 +62,50 @@ export class View {
 
   // ---- things
   private modelName(e: Ent) { const foe = e.team === ENEMY; switch (e.kind) { case "gatherer": return foe ? "foeGatherer" : "gatherer"; case "hunter": return foe ? "foeHunter" : "hunter"; case "raptor": return e.team === WILD ? "wildRaptor" : foe ? "foeRaptor" : "raptor"; case "tree": return "tree" + e.variant % 4; case "rock": return "rock" + e.variant % 2; case "hut": return foe ? "foeHut" : "hut"; default: return e.kind; } }
-  make(name: string): { root: THREE.Group; parts: Record<string, THREE.Mesh> } { const m = this.models[name] as Model, root = new THREE.Group(), parts: Record<string, THREE.Mesh> = {}; for (const p of m.parts) { const q = new THREE.Mesh(p.geo, material); q.position.set(...p.at); q.castShadow = q.receiveShadow = true; root.add(q); parts[p.name] = q; } root.scale.setScalar(m.scale); return { root, parts }; }
-  private look(e: Ent): Look { const model = this.modelName(e), l: Look = { ...this.make(model), model, x: e.x, z: e.z, px: e.x, pz: e.z, dir: -e.dir, step: Math.random() * 6, eggs: [], flash: 0 }; if (!isUnit(e)) l.root.rotation.y = isBuilding(e) ? 0 : e.variant; if (e.kind === "tree") l.root.scale.multiplyScalar(.85 + (e.variant % 30) / 100); this.scene.add(l.root); this.looks.set(e.id, l); return l; }
+  make(name: string) { return assemble(this.models[name]!); }
+  private look(e: Ent): Look { const model = this.modelName(e), l: Look = { ...this.make(model), model, x: e.x, z: e.z, px: e.x, pz: e.z, dir: -e.dir, step: 0, m: still(e.id), unit: isUnit(e), beat: 0, prog: e.progress, eggs: [], flash: 0 }; if (!isUnit(e)) l.root.rotation.y = isBuilding(e) ? 0 : e.variant; if (e.kind === "tree") l.root.scale.multiplyScalar(.85 + (e.variant % 30) / 100); this.scene.add(l.root); this.looks.set(e.id, l); return l; }
   /** Remember where everything was before the next step, so movement can be drawn smoothly. */
   before() { for (const [id, l] of this.looks) { const e = this.sim.get(id); if (e) { l.px = e.x; l.pz = e.z; } } }
   private updateLooks(alpha: number, dt: number) {
-    const s = this.sim; for (const [id, l] of this.looks) if (!s.get(id)) { this.scene.remove(l.root); this.looks.delete(id); }
+    const s = this.sim; for (const [id, l] of this.looks) if (!s.get(id) && !this.dying(l, dt)) this.drop(id, l);
     for (const e of s.ents.values()) {
-      let l = this.looks.get(e.id); if (l && l.model !== this.modelName(e)) { this.scene.remove(l.root); this.looks.delete(e.id); l = undefined; } l ??= this.look(e);
+      let l = this.looks.get(e.id); if (l && l.model !== this.modelName(e)) { this.drop(e.id, l); l = undefined; } l ??= this.look(e);
       if (e.kind === "nest" || e.kind === "fire") { while (l.eggs.length > e.eggs.length) l.root.remove(l.eggs.pop()!); while (l.eggs.length < e.eggs.length) { const q = new THREE.Mesh(this.models.egg!.parts[0]!.geo, material), a = l.eggs.length * 2.1 + .8, r = e.kind === "nest" ? .34 : 1.5; q.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); q.castShadow = true; l.root.add(q); l.eggs.push(q); } if (e.kind === "fire" && !this.calm) l.eggs.forEach((q, i) => { q.rotation.z = (e.eggs[i] ?? 99) < 6 ? Math.sin(s.t * 18 + i) * .22 : 0; }); }
-      if (isBuilding(e)) { l.root.position.set(e.x, (e.progress - 1) * (e.kind === "hut" ? 2.4 : 1), e.z); continue; }
+      if (isBuilding(e)) { l.root.position.set(e.x, 0, e.z); this.raise(l, e.progress, dt); continue; }
       if (!isUnit(e)) { l.root.position.set(e.x, 0, e.z); if (e.kind === "berry") l.root.scale.setScalar(.55 + .45 * e.left / 120); continue; }
       l.x = l.px + (e.x - l.px) * alpha; l.z = l.pz + (e.z - l.pz) * alpha; l.root.position.set(l.x, 0, l.z); let d = -e.dir - l.dir; d = Math.atan2(Math.sin(d), Math.cos(d)); l.dir += d * Math.min(1, dt * 12); l.root.rotation.y = l.dir; l.flash = Math.max(0, l.flash - dt);
       this.animate(e, l, dt);
-      if (e.hasEgg !== !!l.egg) { if (e.hasEgg) { l.egg = new THREE.Mesh(this.models.egg!.parts[0]!.geo, material); l.egg.position.set(.34, .75, 0); l.root.add(l.egg); } else { l.root.remove(l.egg!); l.egg = undefined; } }
+      if (e.hasEgg !== !!l.egg) { if (e.hasEgg) { l.egg = new THREE.Mesh(this.models.egg!.parts[0]!.geo, material); l.egg.position.set(.36, -.12, 0); l.parts.body!.add(l.egg); } else { l.egg!.removeFromParent(); l.egg = undefined; } }
       const want = this.selected.has(e.id) || e.team === ENEMY; if (want && !l.ring) { const r = RADIUS[e.kind] * 1.35, foe = e.team === ENEMY; l.ring = new THREE.Mesh(foe ? new THREE.RingGeometry(r - .09, r, 4) : new THREE.RingGeometry(r - .09, r, 18), new THREE.MeshBasicMaterial({ color: foe ? 0xd02818 : 0xffe9a8 })); l.ring.rotation.x = -Math.PI / 2; l.ring.position.y = .04; this.scene.add(l.ring); l.root.addEventListener("removed", () => l!.ring && this.scene.remove(l!.ring)); } else if (!want && l.ring) { this.scene.remove(l.ring); l.ring = undefined; } l.ring?.position.set(l.x, .04, l.z);
     }
   }
   private animate(e: Ent, l: Look, dt: number) {
-    const p = l.parts, raptor = e.kind === "raptor" || e.kind === "baby", sp = this.sim.speed(e), stride = raptor ? (e.kind === "baby" ? 5 : 2.5) : 3.1; if (e.moving) l.step += dt * sp * stride; const w = e.moving ? 1 : 0, sw = Math.sin(l.step) * (raptor ? .72 : .62) * w, ease = (m: THREE.Mesh | undefined, z: number, k = 16) => { if (m) m.rotation.z += (z - m.rotation.z) * Math.min(1, dt * k); };
-    ease(p.legL, sw); ease(p.legR, -sw); const wind = e.wind > 0 ? 1 - e.wind / K.windUp : 0, after = e.wind <= 0 && e.cool > K.attackEvery - K.windUp - .18 ? 1 : 0, busy = (e.order === "gather" || e.order === "build" || e.order === "tame" || e.order === "steal") && !e.moving && !e.path.length, b = p.body!;
-    if (raptor) { b.position.y = w * Math.abs(Math.cos(l.step)) * .09; ease(b, wind ? .22 * wind : after ? -.34 : e.moving ? -.05 : Math.sin(this.sim.t * 1.6 + e.id) * .025, after ? 40 : 12); b.position.x = after ? .4 : wind ? -.2 * wind : 0; }
-    else { b.position.y = w * Math.abs(Math.cos(l.step)) * .05; const chop = Math.sin(this.sim.t * 7 + e.id); ease(b, wind ? .16 * wind : after ? -.3 : busy ? -.22 + chop * .1 : e.moving ? -.08 : 0, after ? 40 : 14); const armR = wind ? -1.1 * wind : after ? 1.1 : busy ? .9 + chop * .7 : e.hasEgg ? .9 : -sw * .6; ease(p.armR, armR, after ? 45 : 16); ease(p.armL, busy ? .8 + chop * .5 : e.hasEgg ? .9 : sw * .7); }
+    const m = l.m, raptor = e.kind === "raptor" || e.kind === "baby", slide = (now: number, to: number, k: number) => now + (to - now) * Math.min(1, dt * k); m.t = this.sim.t; m.armed = e.kind === "hunter";
+    m.move = slide(m.move, e.moving ? 1 : 0, 11); if (m.move > .02) m.phase += dt * this.sim.speed(e) * (raptor ? (e.kind === "baby" ? 5.6 : 2.7) : 3.4) * Math.max(.4, m.move);
+    const on = !e.moving && !e.path.length && !e.wind, g = this.sim.get(e.target)?.kind, work: Work = !on ? "" : e.order === "gather" ? (g === "tree" ? "chop" : g === "rock" ? "mine" : g ? "pick" : "") : e.order === "build" ? "build" : e.order === "tame" ? "tame" : e.order === "steal" ? "pick" : ""; if (work) m.work = work; m.busy = slide(m.busy, work ? 1 : 0, 9); m.hold = slide(m.hold, e.hasEgg ? 1 : 0, 10);
+    m.wind = e.wind > 0 ? 1 - e.wind / K.windUp : 0; m.since = e.wind > 0 || !e.cool ? 9 : Math.max(0, K.attackEvery - K.windUp - e.cool); l.flash = Math.max(0, l.flash - dt * 4); m.flinch = l.flash;
+    const c = beat(m); if (work && work !== "pick" && work !== "tame" && l.beat < HIT && c >= HIT) this.chips(l.x + Math.cos(e.dir) * .9, l.z + Math.sin(e.dir) * .9, work === "mine" ? ["#b0aaa0", "#7a756c"] : work === "chop" ? ["#c89a62", "#6e8a3c"] : ["#c8b088", "#8a6a48"], 4, work === "chop" ? 1.1 : .5); l.beat = c;
+    (raptor ? poseRaptor : posePerson)(l.parts, m);
+  }
+  private chips(x: number, z: number, cs: string[], n: number, y = .8) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = .6 + Math.random() * 1.3; this.puffs.push({ x, y, z, vx: Math.cos(a) * v, vy: 1 + Math.random() * 1.8, vz: Math.sin(a) * v, life: .3 + Math.random() * .3, c: cs[i % cs.length]! }); } }
+  private skinOf(l: Look) { return (l.parts.mesh ?? l.parts.body) as THREE.Mesh; }
+  private drop(id: number, l: Look) { this.scene.remove(l.root); if (l.ring) this.scene.remove(l.ring); const k = this.skinOf(l); if (k instanceof THREE.SkinnedMesh) k.skeleton.dispose(); l.site?.paint.dispose(); l.site?.shade.dispose(); l.fade?.dispose(); this.looks.delete(id); }
+  /** Show a building as far as it has been built. */
+  private raise(l: Look, to: number, dt: number) {
+    const k = this.skinOf(l); l.prog += (to - l.prog) * Math.min(1, dt * 8); if (to >= 1 && l.prog > .996) { l.prog = 1; if (l.site) { k.material = material; k.customDepthMaterial = undefined; l.site.paint.dispose(); l.site.shade.dispose(); l.site = undefined; } return; }
+    if (!l.site) { l.site = buildable(this.calm); k.material = l.site.paint; k.customDepthMaterial = l.site.shade; } l.site.p.value = l.prog * 1.05;
+  }
+  /** Someone fell, or a building broke. Returns false once there is nothing left to show. */
+  private dying(l: Look, dt: number) {
+    if (l.dead === undefined) return false; l.dead += dt; const t = l.dead, k = this.skinOf(l); if (l.ring) { this.scene.remove(l.ring); l.ring = undefined; }
+    if (!l.unit) { if (t < .9 && Math.random() < dt * 40) this.chips(l.x + (Math.random() - .5) * 3, l.z + (Math.random() - .5) * 3, ["#a08a66", "#5e4a34", "#c8b088"], 3, 1); this.raise(l, 0, dt * .6); return t < 1.3; }
+    const f = Math.min(1, t / .5), fall = f * f * (1 + Math.max(0, .06 * Math.sin((t - .5) * 18) * Math.exp((.5 - t) * 9))), b = l.parts, limp = Math.min(1, t / .4); l.root.rotation.set(0, l.dir, 0); l.root.rotateX((l.beat > .5 ? 1 : -1) * fall * 1.45); l.root.position.y = fall * .16;
+    for (const n of ["L", "R"]) { b["leg" + n]!.rotation.z = (n === "L" ? .35 : -.15) * limp; b["shin" + n]!.rotation.z = -.5 * limp; if (b["arm" + n]) b["arm" + n]!.rotation.z = (n === "L" ? 1.1 : .5) * limp; } b.head!.rotation.z = .3 * limp;
+    if (t > 1.6) { l.fade ??= twoSided(material.clone()) as THREE.MeshLambertMaterial; l.fade.alphaHash = true; l.fade.opacity = Math.max(0, 1 - (t - 1.6) / .7); k.material = l.fade; k.castShadow = false; } return t < 2.3;
   }
   effects() { // turns what happened in the rules into something to see
     for (const e of this.sim.events) {
+      if (e.t === "hit" || e.t === "die") { let near: Look | undefined, d = 1; for (const [id, l] of this.looks) { if (l.dead !== undefined || (e.t === "die") === !!this.sim.get(id)) continue; const q = this.sim.get(id), g = Math.hypot((q?.x ?? l.px) - e.x, (q?.z ?? l.pz) - e.z); if (g < d) { d = g; near = l; } } if (near) { if (e.t === "die") near.dead = 0; else near.flash = 1; } }
       const n = e.t === "hit" ? 5 : e.t === "die" ? 16 : e.t === "hatch" || e.t === "tame" || e.t === "grow" || e.t === "save" ? 16 : e.t === "built" ? 22 : 0, cs = e.t === "hit" || e.t === "die" ? ["#c8432a", "#e8b070", "#7a2416"] : e.t === "tame" ? ["#ff8f9c", "#ffd0b0"] : e.t === "built" ? ["#a08a66", "#c8b088"] : ["#f4e6bc", "#ffd070"];
       for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 2; this.puffs.push({ x: e.x, y: .8, z: e.z, vx: Math.cos(a) * v, vy: 1.5 + Math.random() * 2.5, vz: Math.sin(a) * v, life: .5 + Math.random() * .4, c: cs[i % cs.length]! }); }
       if (e.t === "throw") { const m = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1.7, 4).rotateZ(Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xb08a5c })); this.scene.add(m); this.shots.push({ a: new THREE.Vector3(e.x, 1.6, e.z), b: new THREE.Vector3(e.x2, .8, e.z2), t: 0, m }); }
@@ -110,7 +130,7 @@ export class View {
     }); this.flames.count = n; this.flames.instanceMatrix.needsUpdate = true; if (this.flames.instanceColor) this.flames.instanceColor.needsUpdate = true;
   }
   private fadeTrees() { // a tree turns see-through while someone stands behind it
-    if (this.frame % 8) return; const u = this.sim.list(e => isUnit(e) || e.kind === "egg" || (e.kind === "nest" && e.eggs.length > 0)); for (const e of this.sim.ents.values()) { if (e.kind !== "tree") continue; const l = this.looks.get(e.id); if (!l) continue; const hide = u.some(q => Math.abs(q.x - e.x) < 1.9 && q.z < e.z + .2 && q.z > e.z - 4.6), m = hide ? this.faded : material; if (l.parts.body!.material !== m) l.parts.body!.material = m; }
+    if (this.frame % 8) return; const u = this.sim.list(e => isUnit(e) || e.kind === "egg" || (e.kind === "nest" && e.eggs.length > 0)); for (const e of this.sim.ents.values()) { if (e.kind !== "tree") continue; const l = this.looks.get(e.id); if (!l) continue; const hide = u.some(q => Math.abs(q.x - e.x) < 1.9 && q.z < e.z + .2 && q.z > e.z - 4.6), m = hide ? this.faded : material; const k = this.skinOf(l); if (k.material !== m) k.material = m; }
   }
   screen(x: number, y: number, z: number) { const v = new THREE.Vector3(x, y, z).project(this.cam); return { x: (v.x + 1) / 2 * this.W, y: (1 - v.y) / 2 * this.H }; }
   ground(px: number, py: number) { const v = new THREE.Vector3(px / this.W * 2 - 1, 1 - py / this.H * 2, -1).unproject(this.cam), d = new THREE.Vector3(0, 0, -1).applyQuaternion(this.cam.quaternion), t = -v.y / d.y; return { x: v.x + d.x * t, z: v.z + d.z * t }; }
