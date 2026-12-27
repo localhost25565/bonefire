@@ -7,8 +7,8 @@ type Icon = { of: Item[]; w: number; h: number; tall: number; natural?: boolean;
 const PAINT = [0x2a100a, 0x4e1c10, 0x7a2d15, 0x9a3f1c, 0xb85a2c, 0xe0a468];
 const dots = (color: string, ...p: number[][]) => (g: CanvasRenderingContext2D) => { g.fillStyle = color; for (const [x, y, w, h] of p) g.fillRect(x!, y!, w!, h!); };
 const LIST: Record<string, Icon> = {
-  gatherer: { w: 40, h: 30, tall: 2.7, of: [{ model: "gatherer", x: -.55, turn: -.35, pose: { armR: 1.2, armL: 1, body: -.12, legL: .35, legR: -.3 } }, { model: "berry", x: 1.05, size: .85 }] },
-  hunter: { w: 40, h: 30, tall: 2.9, of: [{ model: "hunter", turn: -.4, pose: { armR: .35, armL: -.5, legL: .5, legR: -.45, body: -.06 } }] },
+  child: { w: 40, h: 30, tall: 2.5, of: [{ model: "girl", x: -.75, turn: -.6, size: .72, pose: { armR: .9, armL: -.4, legL: .3, legR: -.3 } }, { model: "boy", x: .75, turn: -2.4, size: .78, pose: { armR: 1.1, armL: -.5, legL: -.35, legR: .35 } }] },
+  lay: { w: 40, h: 30, tall: 1.05, of: [{ model: "egg", x: -.42, z: -.1, size: .85 }, { model: "egg", x: .38, size: 1.05 }] },
   hut: { w: 40, h: 30, tall: 3.9, of: [{ model: "hut" }] }, pen: { w: 40, h: 30, tall: 3.2, of: [{ model: "pen" }, { model: "baby", z: .2, turn: .3, x: -.1 }] },
   fighters: { w: 40, h: 30, tall: 3.9, of: [{ model: "raptor", turn: -.15, pose: { legL: .5, legR: -.5 }, z: -.5, size: .8 }, { model: "hunter", x: -1.35, z: 1.1, turn: -.3, size: .85, pose: { legL: .4, legR: -.4 } }] },
   idle: { w: 40, h: 30, tall: 2.6, of: [{ model: "gatherer", lie: true, x: 1.15 }], draw: dots("#4e1c10", [8, 3, 5, 1], [11, 4, 1, 1], [10, 5, 1, 1], [9, 6, 1, 1], [8, 7, 5, 1], [16, 8, 4, 1], [18, 9, 1, 1], [17, 10, 1, 1], [16, 11, 4, 1]) },

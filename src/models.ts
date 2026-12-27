@@ -71,7 +71,7 @@ export function buildable(calm: boolean) {
 const one = (g: Geo, scale = 1): Model => ({ parts: [{ name: "body", geo: g.build(), at: [0, 0, 0] }], scale });
 
 // ---- people. They face +x and are 1.75 tall.
-function person(fur: number, hair: number, skin: number, item: "spear" | "none", paint = 0, woman = false): Model {
+function person(fur: number, hair: number, skin: number, item: "spear" | "none" | "bare", paint = 0, woman = false): Model {
   const up = { up: [1, 0, 0] as V }, S: ColorFn = (_t, _a, q) => C(skin).multiplyScalar(.8 + noise(q.x * 13 + 2, q.y * 13 + q.z * 9) * .5), F: ColorFn = (_t, _a, q) => C(fur).multiplyScalar(.55 + noise(q.x * 20, q.y * 9 + q.z * 22)), b = new Geo(), spear = item === "spear", elbow = (k: number): V => k > 0 && spear ? [.06, 1.13, .27] : [-.02, 1.12, k * .27];
   const bones: Bone[] = [["hips", -1, [0, .95, 0]], ["body", 0, [0, 1.05, 0]], ["head", 1, [.02, 1.52, 0]], ["legL", 0, [0, .9, -.09]], ["shinL", 3, [.04, .48, -.09]], ["legR", 0, [0, .9, .09]], ["shinR", 5, [.04, .48, .09]], ["armL", 1, [0, 1.4, -.19]], ["foreL", 7, elbow(-1)], ["armR", 1, [0, 1.4, .19]], ["foreR", 9, elbow(1)]]; bones.push(spear ? ["spear", 10, [.3, 1.12, .25]] : ["axe", 10, [.16, .92, .25]]);
   b.skin = v => v.y < .86 ? [0, v.z > 0 ? 5 : 3, .7 * ramp(.86, .62, v.y) * Math.min(1, Math.abs(v.z) / .08)] : chain(v.y, 0, [1.08, .12, 1], [1.52, .04, 2]);
@@ -89,7 +89,7 @@ function person(fur: number, hair: number, skin: number, item: "spear" | "none",
     const l = b, T = k < 0 ? 3 : 5, A = k < 0 ? 7 : 9; b.skin = v => v.y > .82 ? [T, 0, .5 * ramp(.82, .95, v.y)] : chain(-v.y, T, [-.48, .07, T + 1]); l.loft([[0, .92, k * .09, .09, .1], [.03, .7, k * .095, .08, .09], [.04, .48, k * .09, .055, .06], [-.02, .32, k * .09, .058, .068], [-.03, .08, k * .09, .04, .045]], S, { ...up, n: 8, s: 3 }); l.loft([[-.02, .32, k * .09, .07, .08], [-.03, .12, k * .09, .058, .06]], F, { ...up, n: 8, s: 2 }); l.loft([[-.09, .04, k * .09, .035, .035], [.05, .04, k * .095, .05, .038], [.17, .025, k * .1, .035, .02]], 0x3c2c20, { n: 7, s: 2 });
     const e = elbow(k), h: V = k > 0 && spear ? [.28, 1.12, .25] : [.14, .92, k * .24], a = b, D = V3(h[0], h[1], h[2]).sub(V3(0, 1.4, k * .19)).normalize(), E = V3(...e); b.skin = v => chain(v.clone().sub(E).dot(D), A, [0, .06, A + 1]);
     a.loft([[0, 1.4, k * (woman ? .165 : .19), woman ? .048 : .06, woman ? .052 : .065], [...e, woman ? .038 : .045, woman ? .04 : .048], [...h, .03, .032]], S, { up: [1, 0, .05], n: 8, s: 3 }); a.blob(h[0] + .02, h[1], h[2], .05, .045, .04, skin, 6);
-    if (k > 0 && !spear) { b.skin = () => [11, 11, 0]; a.stick([.0, .9, .25], [.62, 1.0, .25], .024, .02, 0x5e452c); a.loft([[.5, .84, .25, .05, .04], [.56, 1.0, .25, .06, .075], [.58, 1.14, .25, .045, .05]], 0x8f8b80, { ...up, n: 6, s: 2, bump: 0 }); }
+    if (k > 0 && item === "none") { b.skin = () => [11, 11, 0]; a.stick([.0, .9, .25], [.62, 1.0, .25], .024, .02, 0x5e452c); a.loft([[.5, .84, .25, .05, .04], [.56, 1.0, .25, .06, .075], [.58, 1.14, .25, .045, .05]], 0x8f8b80, { ...up, n: 6, s: 2, bump: 0 }); }
     if (k > 0 && spear) { b.skin = () => [11, 11, 0]; a.stick([.3, .15, .25], [.3, 2.1, .25], .02, .018, 0x5e452c); a.loft([[.3, 2.06, .25, .016, .03], [.3, 2.16, .25, .014, .05], [.3, 2.4, .25, .003, .004]], 0xa8a498, { ...up, n: 5, s: 2, bump: 0 }); }
   }
   return { parts: [{ name: "mesh", geo: b.build(), at: [0, 0, 0] }], bones, scale: woman ? 1.09 : 1.15 };
@@ -166,6 +166,7 @@ function egg(): Model { const g = new Geo(); eggOn(g, 0, .3, 0, 1.9); return one
 export function makeModels(): Record<string, Model> {
   const baby = raptor(0xb09c74, 0x5a4a36, 0xd8c8a4, 0x9a6c40);
   return {
+    girl: person(0xb08a58, 0x3a2216, 0xb07c56, "bare", 0, true), boy: person(0x6a4a30, 0x1c1512, 0xa47250, "bare"), foeGirl: person(0x54565a, 0x14100e, 0x94664a, "bare", 0, true), foeBoy: person(0x3e4044, 0x0e0b0a, 0x8c6044, "bare"),
     gatherer: person(0xa57c4c, 0x3a2216, 0xb07c56, "none", 0, true), hunter: person(0x5e4028, 0x1c1512, 0x9c6a48, "spear"),
     foeGatherer: person(0x4a4c50, 0x14100e, 0x94664a, "none", 0xb01c1c, true), foeHunter: person(0x34363a, 0x0e0b0a, 0x8c6044, "spear", 0xc41e1e),
     raptor: raptor(0x9a7a54, 0x35291f, 0xccb890, 0xa84428, 0xe8a030), foeRaptor: raptor(0x5a5450, 0x1c1816, 0x8c8478, 0x8c1818, 0xb01c1c), wildRaptor: raptor(0x7c7048, 0x2c2a1c, 0xb0a47c, 0x4c6a70), baby: { ...baby, scale: .48 },

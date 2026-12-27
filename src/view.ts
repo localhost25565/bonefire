@@ -8,7 +8,7 @@ import { posePerson, poseRaptor, still, beat, HIT, type Motion, type Work } from
 
 const C = (c: number) => new THREE.Color(c);
 const HEART = [[-3, -9, 2, 2], [1, -9, 2, 2], [-4, -8, 8, 2], [-3, -6, 6, 1], [-2, -5, 4, 1], [-1, -4, 2, 1]] as const;
-type Look = { root: THREE.Group; parts: Record<string, THREE.Object3D>; model: string; m: Motion; unit: boolean; beat: number; prog: number; site?: ReturnType<typeof buildable>; dead?: number; fade?: THREE.MeshLambertMaterial; x: number; z: number; px: number; pz: number; dir: number; step: number; egg?: THREE.Mesh; ring?: THREE.Mesh; eggs: THREE.Mesh[]; flash: number };
+type Look = { root: THREE.Group; parts: Record<string, THREE.Object3D>; model: string; m: Motion; unit: boolean; beat: number; prog: number; site?: ReturnType<typeof buildable>; dead?: number; coat?: THREE.MeshLambertMaterial; fade?: THREE.MeshLambertMaterial; x: number; z: number; px: number; pz: number; dir: number; step: number; egg?: THREE.Mesh; ring?: THREE.Mesh; eggs: THREE.Mesh[]; flash: number };
 const POST = {
   vertexShader: "varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}",
   fragmentShader: `varying vec2 v;uniform sampler2D c,d;uniform vec2 s;uniform float range,expo;
@@ -63,19 +63,21 @@ export class View {
   }
 
   // ---- things
-  private modelName(e: Ent) { const foe = e.team === ENEMY; switch (e.kind) { case "gatherer": return foe ? "foeGatherer" : "gatherer"; case "hunter": return foe ? "foeHunter" : "hunter"; case "raptor": return e.team === WILD ? "wildRaptor" : foe ? "foeRaptor" : "raptor"; case "tree": return "tree" + e.variant % 4; case "rock": return "rock" + e.variant % 2; case "hut": return foe ? "foeHut" : "hut"; default: return e.kind; } }
+  private modelName(e: Ent) { const foe = e.team === ENEMY; switch (e.kind) { case "gatherer": return foe ? "foeGatherer" : "gatherer"; case "child": return e.girl ? (foe ? "foeGirl" : "girl") : foe ? "foeBoy" : "boy"; case "hunter": return foe ? "foeHunter" : "hunter"; case "raptor": return e.team === WILD ? "wildRaptor" : foe ? "foeRaptor" : "raptor"; case "tree": return "tree" + e.variant % 4; case "rock": return "rock" + e.variant % 2; case "hut": return foe ? "foeHut" : "hut"; default: return e.kind; } }
   make(name: string) { return assemble(this.models[name]!); }
-  private look(e: Ent): Look { const model = this.modelName(e), l: Look = { ...this.make(model), model, x: e.x, z: e.z, px: e.x, pz: e.z, dir: -e.dir, step: 0, m: still(e.id), unit: isUnit(e), beat: 0, prog: e.progress, eggs: [], flash: 0 }; if (!isUnit(e)) l.root.rotation.y = isBuilding(e) ? 0 : e.variant; if (e.kind === "tree") l.root.scale.multiplyScalar(.85 + (e.variant % 30) / 100); this.scene.add(l.root); this.looks.set(e.id, l); return l; }
+  private look(e: Ent): Look { const model = this.modelName(e), l: Look = { ...this.make(model), model, x: e.x, z: e.z, px: e.x, pz: e.z, dir: -e.dir, step: 0, m: still(e.id), unit: isUnit(e), beat: 0, prog: e.progress, eggs: [], flash: 0 }; if (!isUnit(e)) l.root.rotation.y = isBuilding(e) ? 0 : e.variant; if (e.kind === "tree") l.root.scale.multiplyScalar(.85 + (e.variant % 30) / 100); if (e.kind === "raptor" || e.kind === "baby") { l.root.scale.multiplyScalar(e.genes.size); if (e.genes.tint) { l.coat = twoSided(material.clone()) as THREE.MeshLambertMaterial; l.coat.color.setRGB(1, 1, 1).lerp(e.genes.tint > 0 ? new THREE.Color(1.75, .82, .5) : new THREE.Color(.62, .8, 1.15), Math.abs(e.genes.tint) * .75); this.skinOf(l).material = l.coat; } } this.scene.add(l.root); this.looks.set(e.id, l); return l; }
   /** Remember where everything was before the next step, so movement can be drawn smoothly. */
   before() { for (const [id, l] of this.looks) { const e = this.sim.get(id); if (e) { l.px = e.x; l.pz = e.z; } } }
   private updateLooks(alpha: number, dt: number) {
     const s = this.sim; for (const [id, l] of this.looks) if (!s.get(id) && !this.dying(l, dt)) this.drop(id, l);
     for (const e of s.ents.values()) {
       let l = this.looks.get(e.id); if (l && l.model !== this.modelName(e)) { this.drop(e.id, l); l = undefined; } l ??= this.look(e);
-      if (e.kind === "nest" || e.kind === "fire") { while (l.eggs.length > e.eggs.length) l.root.remove(l.eggs.pop()!); while (l.eggs.length < e.eggs.length) { const q = new THREE.Mesh(this.models.egg!.parts[0]!.geo, material), a = l.eggs.length * 2.1 + .8, r = e.kind === "nest" ? .34 : 1.5; q.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); q.castShadow = true; l.root.add(q); l.eggs.push(q); } if (e.kind === "fire" && !this.calm) l.eggs.forEach((q, i) => { q.rotation.z = (e.eggs[i] ?? 99) < 6 ? Math.sin(s.t * 18 + i) * .22 : 0; }); }
+      if (e.kind === "nest" || e.kind === "fire" || e.kind === "pen") { while (l.eggs.length > e.eggs.length) l.root.remove(l.eggs.pop()!); while (l.eggs.length < e.eggs.length) { const q = new THREE.Mesh(this.models.egg!.parts[0]!.geo, material), a = l.eggs.length * 2.1 + .8, r = e.kind === "nest" ? .34 : 1.5; q.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); if (e.kind === "pen") { q.position.set(-.5, .05, -.5); q.scale.setScalar(1.35); } q.castShadow = true; l.root.add(q); l.eggs.push(q); } if (e.kind !== "nest" && !this.calm) l.eggs.forEach((q, i) => { q.rotation.z = (e.eggs[i] ?? 99) < 6 ? Math.sin(s.t * 18 + i) * .22 : 0; }); }
       if (isBuilding(e)) { l.root.position.set(e.x, 0, e.z); this.raise(l, e.progress, dt); continue; }
       if (!isUnit(e)) { l.root.position.set(e.x, 0, e.z); if (e.kind === "berry") l.root.scale.setScalar(.55 + .45 * e.left / 120); continue; }
       l.x = l.px + (e.x - l.px) * alpha; l.z = l.pz + (e.z - l.pz) * alpha; l.root.position.set(l.x, 0, l.z); let d = -e.dir - l.dir; d = Math.atan2(Math.sin(d), Math.cos(d)); l.dir += d * Math.min(1, dt * 12); l.root.rotation.y = l.dir; l.flash = Math.max(0, l.flash - dt);
+      if (e.kind === "child") l.root.scale.setScalar(.62 + .36 * Math.min(1, e.age / K.childGrow));
+      if ((e.order === "family" || e.order === "breed") && !e.moving && e.id < e.mate && Math.random() < dt * 2.5) { const t = this.sim.get(e.target); if (t) this.puffs.push({ x: t.x + (Math.random() - .5) * 1.4, y: t.kind === "hut" ? 3.4 : 1.6, z: t.z, vx: (Math.random() - .5) * .5, vy: 1, vz: 0, g: .1, life: 1.3, c: "#ff9c9c", heart: true }); }
       this.animate(e, l, dt);
       if (e.hasEgg !== !!l.egg) { if (e.hasEgg) { l.egg = new THREE.Mesh(this.models.egg!.parts[0]!.geo, material); l.egg.position.set(.36, -.12, 0); l.parts.body!.add(l.egg); } else { l.egg!.removeFromParent(); l.egg = undefined; } }
       const want = this.selected.has(e.id) || e.team === ENEMY; if (want && !l.ring) { const r = RADIUS[e.kind] * 1.35, foe = e.team === ENEMY; l.ring = new THREE.Mesh(foe ? new THREE.RingGeometry(r - .09, r, 4) : new THREE.RingGeometry(r - .09, r, 18), new THREE.MeshBasicMaterial({ color: foe ? 0xd02818 : 0xffe9a8 })); l.ring.rotation.x = -Math.PI / 2; l.ring.position.y = .04; this.scene.add(l.ring); l.root.addEventListener("removed", () => l!.ring && this.scene.remove(l!.ring)); } else if (!want && l.ring) { this.scene.remove(l.ring); l.ring = undefined; } l.ring?.position.set(l.x, .04, l.z);
@@ -83,7 +85,7 @@ export class View {
   }
   private animate(e: Ent, l: Look, dt: number) {
     const m = l.m, raptor = e.kind === "raptor" || e.kind === "baby", slide = (now: number, to: number, k: number) => now + (to - now) * Math.min(1, dt * k); m.t = this.sim.t; m.armed = e.kind === "hunter";
-    m.move = slide(m.move, e.moving ? 1 : 0, 11); if (m.move > .02) m.phase += dt * this.sim.speed(e) * (raptor ? (e.kind === "baby" ? 5.6 : 2.7) : 3.4) * Math.max(.4, m.move);
+    m.move = slide(m.move, e.moving ? 1 : 0, 11); if (m.move > .02) m.phase += dt * this.sim.speed(e) * (raptor ? (e.kind === "baby" ? 5.6 : 2.7) / e.genes.size : e.kind === "child" ? 5 : 3.4) * Math.max(.4, m.move);
     const on = !e.moving && !e.path.length && !e.wind, g = this.sim.get(e.target)?.kind, work: Work = !on ? "" : e.order === "gather" ? (g === "tree" ? "chop" : g === "rock" ? "mine" : g ? "pick" : "") : e.order === "build" ? "build" : e.order === "tame" ? "tame" : e.order === "steal" ? "pick" : ""; if (work) m.work = work; m.busy = slide(m.busy, work ? 1 : 0, 9); m.hold = slide(m.hold, e.hasEgg ? 1 : 0, 10);
     m.wind = e.wind > 0 ? 1 - e.wind / K.windUp : 0; m.since = e.wind > 0 || !e.cool ? 9 : Math.max(0, K.attackEvery - K.windUp - e.cool); l.flash = Math.max(0, l.flash - dt * 4); m.flinch = l.flash;
     const c = beat(m); if (work && work !== "tame" && l.beat < HIT && c >= HIT) this.onWork?.(work, l.x, l.z); if (work && work !== "pick" && work !== "tame" && l.beat < HIT && c >= HIT) this.chips(l.x + Math.cos(e.dir) * .9, l.z + Math.sin(e.dir) * .9, work === "mine" ? ["#b0aaa0", "#7a756c"] : work === "chop" ? ["#c89a62", "#6e8a3c"] : ["#c8b088", "#8a6a48"], 4, work === "chop" ? 1.1 : .5); l.beat = c;
@@ -92,7 +94,7 @@ export class View {
   }
   private chips(x: number, z: number, cs: string[], n: number, y = .8) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = .6 + Math.random() * 1.3; this.puffs.push({ x, y, z, vx: Math.cos(a) * v, vy: 1 + Math.random() * 1.8, vz: Math.sin(a) * v, life: .3 + Math.random() * .3, c: cs[i % cs.length]! }); } }
   private skinOf(l: Look) { return (l.parts.mesh ?? l.parts.body) as THREE.Mesh; }
-  private drop(id: number, l: Look) { this.scene.remove(l.root); if (l.ring) this.scene.remove(l.ring); const k = this.skinOf(l); if (k instanceof THREE.SkinnedMesh) k.skeleton.dispose(); l.site?.paint.dispose(); l.site?.shade.dispose(); l.fade?.dispose(); this.looks.delete(id); }
+  private drop(id: number, l: Look) { this.scene.remove(l.root); if (l.ring) this.scene.remove(l.ring); const k = this.skinOf(l); if (k instanceof THREE.SkinnedMesh) k.skeleton.dispose(); l.site?.paint.dispose(); l.site?.shade.dispose(); l.fade?.dispose(); l.coat?.dispose(); this.looks.delete(id); }
   /** Show a building as far as it has been built. */
   private raise(l: Look, to: number, dt: number) {
     const k = this.skinOf(l); l.prog += (to - l.prog) * Math.min(1, dt * 8); if (to >= 1 && l.prog > .996) { l.prog = 1; if (l.site) { k.material = material; k.customDepthMaterial = undefined; l.site.paint.dispose(); l.site.shade.dispose(); l.site = undefined; } return; }
@@ -104,7 +106,7 @@ export class View {
     if (!l.unit) { if (t < .9 && Math.random() < dt * 40) this.chips(l.x + (Math.random() - .5) * 3, l.z + (Math.random() - .5) * 3, ["#a08a66", "#5e4a34", "#c8b088"], 3, 1); this.raise(l, 0, dt * .6); return t < 1.3; }
     const f = Math.min(1, t / .5), fall = f * f * (1 + Math.max(0, .06 * Math.sin((t - .5) * 18) * Math.exp((.5 - t) * 9))), b = l.parts, limp = Math.min(1, t / .4); l.root.rotation.set(0, l.dir, 0); l.root.rotateX((l.beat > .5 ? 1 : -1) * fall * 1.45); l.root.position.y = fall * .16;
     for (const n of ["L", "R"]) { b["leg" + n]!.rotation.z = (n === "L" ? .35 : -.15) * limp; b["shin" + n]!.rotation.z = -.5 * limp; if (b["arm" + n]) b["arm" + n]!.rotation.z = (n === "L" ? 1.1 : .5) * limp; } b.head!.rotation.z = .3 * limp;
-    if (t > 1.6) { l.fade ??= twoSided(material.clone()) as THREE.MeshLambertMaterial; l.fade.alphaHash = true; l.fade.opacity = Math.max(0, 1 - (t - 1.6) / .7); k.material = l.fade; k.castShadow = false; } return t < 2.3;
+    if (t > 1.6) { l.fade ??= twoSided((l.coat ?? material).clone()) as THREE.MeshLambertMaterial; l.fade.alphaHash = true; l.fade.opacity = Math.max(0, 1 - (t - 1.6) / .7); k.material = l.fade; k.castShadow = false; } return t < 2.3;
   }
   effects() { // turns what happened in the rules into something to see
     for (const e of this.sim.events) {
@@ -148,7 +150,7 @@ export class View {
   }
   screen(x: number, y: number, z: number) { const v = new THREE.Vector3(x, y, z).project(this.cam); return { x: (v.x + 1) / 2 * this.W, y: (1 - v.y) / 2 * this.H }; }
   ground(px: number, py: number) { const v = new THREE.Vector3(px / this.W * 2 - 1, 1 - py / this.H * 2, -1).unproject(this.cam), d = new THREE.Vector3(0, 0, -1).applyQuaternion(this.cam.quaternion), t = -v.y / d.y; return { x: v.x + d.x * t, z: v.z + d.z * t }; }
-  pick(px: number, py: number, slack = 0): Ent | undefined { let best: Ent | undefined, bd = 1e9; const tall: Partial<Record<string, number>> = { tree: 1.7, hut: 1.3, raptor: 1.1, gatherer: .95, hunter: .95, fire: .8, berry: .4, rock: .4, pen: .4 }; for (const e of this.sim.ents.values()) { const p = this.screen(e.x, tall[e.kind] ?? .3, e.z), r = (Math.max(.55, RADIUS[e.kind] * (e.kind === "tree" ? 1.5 : 1.25))) * this.zoom + slack, d = Math.hypot(p.x - px, p.y - py) / r - (isUnit(e) || e.kind === "egg" ? .6 : e.kind === "nest" ? .3 : 0); if (Math.hypot(p.x - px, p.y - py) < r && d < bd) { bd = d; best = e; } } return best; }
+  pick(px: number, py: number, slack = 0): Ent | undefined { let best: Ent | undefined, bd = 1e9; const tall: Partial<Record<string, number>> = { tree: 1.7, hut: 1.3, raptor: 1.1, gatherer: .95, hunter: .95, child: .6, fire: .8, berry: .4, rock: .4, pen: .4 }; for (const e of this.sim.ents.values()) { const p = this.screen(e.x, tall[e.kind] ?? .3, e.z), r = (Math.max(.55, RADIUS[e.kind] * (e.kind === "tree" ? 1.5 : 1.25))) * this.zoom + slack, d = Math.hypot(p.x - px, p.y - py) / r - (isUnit(e) || e.kind === "egg" ? .6 : e.kind === "nest" ? .3 : 0); if (Math.hypot(p.x - px, p.y - py) < r && d < bd) { bd = d; best = e; } } return best; }
   setGhost(kind?: "hut" | "pen") { if (this.ghost) this.scene.remove(this.ghost.mesh); this.ghost = undefined; if (!kind) return; const m = this.make(kind).root; m.traverse(o => { if (o instanceof THREE.Mesh) { o.material = this.faded; o.castShadow = false; } }); this.scene.add(m); this.ghost = { mesh: m, ok: false, kind }; }
   box?: { x: number; y: number; X: number; Y: number }; mark?: { x: number; z: number; t: number; bad: boolean };
   private overlay(dt: number) {

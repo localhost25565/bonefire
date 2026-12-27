@@ -55,6 +55,7 @@ export function play(name: Sound, x?: number, z?: number, vol = 1) {
 
 export function hear(events: Event[]) {
   for (const e of events) {
+    if (e.t === "grow" && e.kind !== "raptor") { play("born", e.x, e.z); continue; }
     const own = e.team === 0, beast = e.kind === "raptor" || e.kind === "baby";
     if (e.t === "hit") play(e.kind === "fire" ? "burn" : e.by === "raptor" ? "claw" : "hit", e.x, e.z, .8); else if (e.t === "die") play(beast ? "beast" : e.kind === "hut" || e.kind === "pen" || e.kind === "fire" ? "crash" : "fall", e.x, e.z);
     else if (e.t === "steal") { if (own) play("grab", e.x, e.z); } else if (e.t === "save") { if (own) play("safe"); } else if (e.t === "gain") { if (own) play("gain", e.x, e.z, .8); } else if (e.t === "raid") play("raid"); else if (e.t === "msg") { if (e.text?.startsWith("They")) play("stolen"); } else if (e.t === "hatch" && own) play("hatch"); else play(e.t, e.x, e.z);

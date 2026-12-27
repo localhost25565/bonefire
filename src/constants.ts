@@ -9,15 +9,15 @@ export const DEFAULTS = {
   hatchTime: 25, tameTime: 3, tameFood: 20, babyStays: 80, growTime: 20,
   firstRaid: 240, raidEvery: 140,
   guardSight: 5.5, guardChase: 15, fireLight: 6.5,
+  familyTime: 5, childGrow: 25, breedTime: 6,
   perTent: 5, tribeTrain: 36, tribeGrow: 85, tribeEgg: 200,
   dayLength: 300,
 };
 export const K = { ...DEFAULTS };
 export type Cost = { food: number; wood: number; stone: number };
 export const COST: Record<string, Cost> = {
-  gatherer: { food: 25, wood: 0, stone: 0 },
-  hunter: { food: 30, wood: 15, stone: 0 },
+  child: { food: 30, wood: 0, stone: 0 },
+  egg: { food: 40, wood: 0, stone: 0 },
   hut: { food: 0, wood: 50, stone: 0 },
   pen: { food: 0, wood: 40, stone: 20 },
 };
-export const TRAIN_TIME: Record<string, number> = { gatherer: 8, hunter: 11 };
