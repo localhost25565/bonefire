@@ -1,5 +1,5 @@
 @import "@fontsource/jersey-15/400.css";
-:root{--ink:#140e0c;--rock:#4a372b;--rock2:#6a5140;--lip:#a88560;--bone:#f0dfba;--ember:#f08a2c;--red:#a32c12;color-scheme:dark}
+:root{--ink:#140e0c;--rock:#4a372b;--rock2:#6a5140;--lip:#a88560;--bone:#f0dfba;--ember:#f08a2c;--red:#a32c12;--paint:#2a100a;color-scheme:dark}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--ink);overflow:hidden;overscroll-behavior:none}
 body{font-variant-ligatures:none;font:400 21px/1.2 "Jersey 15",ui-monospace,monospace;color:var(--bone);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -7,48 +7,66 @@ main{position:fixed;inset:0;overflow:hidden}
 #world,#over{position:absolute;left:0;top:0;image-rendering:pixelated;touch-action:none}
 #over{pointer-events:none}
 [hidden]{display:none!important}
-button{font:23px/1 "Jersey 15",monospace;color:var(--bone);background:var(--rock);border:0;padding:10px 14px;min-height:44px;cursor:pointer;box-shadow:inset 0 3px 0 var(--rock2),inset 0 -3px 0 #2c1f18,0 0 0 3px var(--ink)}
-@media(hover:hover){button:hover:not(:disabled){background:#5c4536}}
-button:active:not(:disabled){box-shadow:inset 0 3px 0 #2c1f18,0 0 0 3px var(--ink)}
-button:focus-visible,#map:focus-visible{outline:3px solid var(--ember);outline-offset:3px}
-button:disabled{color:#b39d80;cursor:default}
-#top{position:absolute;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:6px;align-items:center;pointer-events:none}
-#top button{margin-left:auto;pointer-events:auto}
-.res{background:var(--ink);padding:8px 12px;border-left:5px solid var(--lip);white-space:nowrap}
-.res b{font:26px/.8 "Jersey 15",monospace;margin-left:4px;display:inline-block;min-width:2.4ch;text-align:right}
-.food{border-color:#d8483f}.wood{border-color:#a87a48}.stone{border-color:#a8a498}
-#goal{font:21px/1.2 "Jersey 15",monospace;position:absolute;left:max(12px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 56px);max-width:min(340px,70vw);text-align:left;background:var(--ink);box-shadow:none;border-left:5px solid var(--ember)}
-#log{position:absolute;left:50%;top:128px;transform:translateX(-50%);display:grid;gap:6px;justify-items:center;pointer-events:none;width:min(480px,90vw)}
-#log p{margin:0;background:var(--ink);padding:6px 14px;text-align:center}
-#log .bad{background:var(--red)}
-#map{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));width:168px;height:168px;image-rendering:pixelated;box-shadow:0 0 0 3px var(--ink),0 0 0 6px var(--rock2);cursor:pointer;touch-action:none}
-#bar{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));max-width:calc(100% - 216px)}
-#bar{pointer-events:none}#acts button{pointer-events:auto}
-#who{margin:0 0 8px;background:var(--ink);padding:4px 12px;display:inline-block}
-#acts{display:flex;flex-wrap:wrap;gap:9px}
-#acts small{display:block;margin-top:5px;font:19px/1 "Jersey 15",monospace;color:#dcc496}
-#acts button[aria-pressed=true]{background:var(--red)}
-dialog{border:0;padding:0;background:transparent;color:inherit;max-width:min(720px,94vw);max-height:94vh;overflow:auto;text-align:center;margin:auto}
-dialog::backdrop{background:rgba(14,9,8,.72)}
-dialog img{width:100%;max-height:52vh;object-fit:contain;image-rendering:pixelated;display:block}
-dialog .card{background:var(--ink);padding:18px 22px 22px}
-dialog h1,dialog h2{font:400 40px/1.1 "Jersey 15",monospace;margin:0 0 14px;text-wrap:balance}
-dialog p,dialog ul{margin:0 auto 14px;max-width:52ch;text-align:left}
-dialog ul{padding-left:1.2em}
-dialog .row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
-dialog .main{background:var(--red);box-shadow:inset 0 3px 0 #d4582a,inset 0 -3px 0 #5a160a,0 0 0 3px var(--ink)}
+/* Stone slabs: small pixel textures, doubled in size, whose cracked edges stretch around any box */
+.slab,#stock,#goal,#log p,#who,dialog .card{border:16px solid transparent;border-image:url("../art/ui/panel.png") 8 fill/16px/0 repeat;image-rendering:pixelated}
+button{font:23px/1 "Jersey 15",monospace;color:var(--paint);background:none;border:16px solid transparent;border-image:url("../art/ui/button.png") 8 fill/16px/0 repeat;image-rendering:pixelated;padding:0 6px;min-height:52px;cursor:pointer;position:relative}
+@media(hover:hover){button:hover{filter:brightness(1.12)}}
+button:active,button[aria-pressed=true]{border-image-source:url("../art/ui/button-down.png")}
+button:focus-visible,#map:focus-visible{outline:3px solid #ffd873;outline-offset:0}
+.ico{image-rendering:pixelated;display:block;flex:none}
+#top{position:absolute;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));display:flex;gap:6px;align-items:flex-start;pointer-events:none}
+#top button{pointer-events:auto}#menuBtn{margin-left:auto}
+#stock{display:flex;gap:20px;border-width:12px 16px;border-image-width:16px}
+.res{display:flex;align-items:center;gap:7px;white-space:nowrap;color:#dcc496}
+.res i{font-style:normal}
+.res b{font:28px/1 "Jersey 15",monospace;color:var(--bone);min-width:2.2ch}
+#goal{font:22px/1.15 "Jersey 15",monospace;color:var(--bone);position:absolute;left:max(8px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 64px);max-width:min(410px,70vw);text-align:left;display:flex;gap:12px;align-items:center;border-width:12px 16px;border-image-width:16px;padding:0}
+#log{position:absolute;left:50%;top:150px;transform:translateX(-50%);display:grid;gap:4px;justify-items:center;pointer-events:none;width:min(480px,90vw)}
+#log p{margin:0;text-align:center;border-width:12px 18px;border-image-width:16px}
+#log .bad{border-image-source:url("../art/ui/main.png")}
+#mapBox{position:absolute;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));border:16px solid transparent;border-image:url("../art/ui/frame.png") 8 fill/16px/0 repeat;image-rendering:pixelated}
+#map{display:block;width:160px;height:160px;box-shadow:0 0 0 2px #140b08;image-rendering:pixelated;cursor:pointer;touch-action:none}
+#bar{position:absolute;left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));max-width:calc(100% - 216px);pointer-events:none}
+#who{margin:0 0 4px;display:inline-flex;gap:16px;border-width:10px 16px;border-image-width:16px}
+#who span{display:flex;gap:6px;align-items:center;white-space:pre}#who i{font-style:normal;margin-left:-6px}
+#acts{display:flex;flex-wrap:wrap;gap:2px}
+#acts button{pointer-events:auto;display:grid;justify-items:center;gap:4px;min-width:118px;border-width:10px 12px 14px;border-image-width:16px;padding:0}
+#acts button:nth-child(3),#acts button:nth-child(5){margin-left:12px}
+#acts small{display:flex;gap:9px;min-height:18px;align-items:center;font:20px/1 "Jersey 15",monospace;color:#43200f}
+#acts small span{display:flex;gap:3px;align-items:center}
+#acts .poor>.ico{opacity:.45}
+#acts .short{color:#7c0f08;text-decoration:underline 2px}
+#acts [aria-pressed=true]{border-image-source:url("../art/ui/main-down.png");color:var(--bone)}
+#acts [aria-pressed=true] small{color:var(--bone)}
+kbd{position:absolute;left:3px;top:1px;font:20px/1 "Jersey 15",monospace;color:#43200f}
+#acts em{position:absolute;right:-6px;top:-6px;font-style:normal;background:var(--red);color:var(--bone);padding:2px 5px;box-shadow:0 0 0 2px #140b08}
+#acts .load{position:absolute;left:0;bottom:-6px;height:4px;background:var(--red)}
+dialog{border:0;padding:0;background:transparent;color:inherit;max-width:min(700px,96vw);max-height:98vh;overflow:auto;text-align:center;margin:auto}
+dialog::backdrop{background:rgba(14,9,8,.6)}
+dialog img:not(.ico){width:100%;max-height:50vh;object-fit:contain;image-rendering:pixelated;display:block;margin-bottom:-6px;position:relative}
+dialog .card{padding:6px 14px 8px;max-width:600px;margin:0 auto}
+dialog h1,dialog h2{font:400 40px/1.1 "Jersey 15",monospace;color:#ffb35a;margin:0 0 14px;text-wrap:balance}
+dialog p{margin:0 auto 14px;max-width:52ch;text-wrap:balance}
+dialog ul{list-style:none;margin:0 auto 14px;padding:0;display:grid;gap:5px;width:fit-content;text-align:left}
+dialog li{display:grid;grid-template-columns:9.5em auto;gap:14px}
+dialog li b{font-weight:400;color:#ffb35a;text-align:right}
+dialog .row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+dialog .main{color:#ffe9c0;border-image-source:url("../art/ui/main.png");min-width:150px}
+dialog .main:active{border-image-source:url("../art/ui/main-down.png")}
 @media(max-width:700px){
-body{font-size:19px}
-#top{flex-wrap:wrap;gap:4px;right:92px}
-#top button{margin-left:0}
-.res{padding:6px 8px;border-left-width:4px;font-size:18px}
-.res b{font-size:22px;min-width:0}
-#menuBtn{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top))}
-#goal{top:104px;max-width:calc(100% - 152px);font-size:19px;padding:8px 12px}
-#map{top:68px;bottom:auto;width:112px;height:112px}
-#log{top:200px}
-#bar{right:max(12px,env(safe-area-inset-right));max-width:none}
-#acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-#acts button{font:21px/1 "Jersey 15",monospace;padding:8px 2px}
-#acts small{font-size:17px}
+body{font-size:20px}
+#top{flex-wrap:wrap}
+#stock{gap:11px;border-width:10px 14px}
+.res{gap:4px}.res i,#who i{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.res b{font-size:24px;min-width:0}.res .ico{width:24px;height:24px}
+#menuBtn{position:fixed;right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));padding:0;border-width:14px 12px}
+#goal{top:72px;max-width:calc(100% - 160px);font-size:20px;gap:8px}
+#mapBox{top:72px;bottom:auto}#map{width:104px;height:104px}
+#log{top:220px}
+#bar{right:max(8px,env(safe-area-inset-right));max-width:none}
+#acts{display:grid;grid-template-columns:repeat(4,1fr)}
+#acts button{min-width:0;margin:0!important;border-width:8px 4px 13px;font-size:21px;gap:2px}
+#acts button>.ico{width:60px;height:45px}
+#acts small{font-size:18px;gap:5px}#acts small .ico{width:14px;height:14px}
+dialog li{grid-template-columns:4.5em auto}
 }
