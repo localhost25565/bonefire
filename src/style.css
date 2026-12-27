@@ -12,7 +12,8 @@ main{position:fixed;inset:0;overflow:hidden}
 button{font:23px/1 "Jersey 15",monospace;color:var(--paint);background:none;border:16px solid transparent;border-image:url("../art/ui/button.png") 8 fill/16px/0 repeat;image-rendering:pixelated;padding:0 6px;min-height:52px;cursor:pointer;position:relative}
 @media(hover:hover){button:hover{filter:brightness(1.12)}}
 button:active,button[aria-pressed=true]{border-image-source:url("../art/ui/button-down.png")}
-button:focus-visible,#map:focus-visible{outline:3px solid #ffd873;outline-offset:0}
+/* Keyboard focus: a fire-lit edge that follows the cracked stone, then a dark line so it shows on any background */
+button:focus-visible{outline:3px solid transparent;z-index:1;filter:brightness(1.1) drop-shadow(3px 0 #ffd873) drop-shadow(-3px 0 #ffd873) drop-shadow(0 3px #ffd873) drop-shadow(0 -3px #ffd873) drop-shadow(2px 0 #140b08) drop-shadow(-2px 0 #140b08) drop-shadow(0 2px #140b08) drop-shadow(0 -2px #140b08) drop-shadow(0 0 9px #f08a2c)}
 .ico{image-rendering:pixelated;display:block;flex:none}
 #top{position:absolute;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));display:flex;gap:6px;align-items:flex-start;pointer-events:none}
 #top button{pointer-events:auto}#menuBtn{margin-left:auto}
@@ -81,4 +82,4 @@ dialog li{grid-template-columns:4.5em auto}
 .check input{appearance:none;-webkit-appearance:none;width:28px;height:28px;margin:0;flex:none;background:#140b08;border:4px solid #140b08;box-shadow:0 0 0 2px var(--lip);cursor:pointer}
 .check input:checked{background:var(--ember)}
 .check input:checked::after{content:"";display:block;width:6px;height:12px;margin:0 auto;border:solid #140b08;border-width:0 4px 4px 0;transform:rotate(45deg)}
-.set input:focus-visible,.check input:focus-visible{outline:3px solid #ffd873;outline-offset:3px}
+.set input:focus-visible,.check input:focus-visible{outline:3px solid #ffd873;outline-offset:3px;box-shadow:0 0 0 8px #140b08,0 0 14px 8px #f08a2c}
