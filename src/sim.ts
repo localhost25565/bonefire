@@ -2,6 +2,10 @@
 // so a server can run this same file later.
 import { K, COST, BUILD, DINO, type Cost, type Species } from "./constants.ts";
 
+/** Raise this when an old saved world can no longer be opened. */
+const SAVE = 1;
+export type Land = "valley" | "plains" | "jungle";
+export type Water = "river" | "bends" | "streams" | "lakes";
 export const SIZE = 72, TICK = 1 / 20;
 export type Res = "food" | "wood" | "stone";
 export type Kind = "gatherer" | "hunter" | "dino" | "baby" | "child" | "tree" | "berry" | "rock" | "fire" | "hut" | "pen" | "wall" | "gate" | "nest" | "egg";
@@ -50,14 +54,16 @@ export class Sim {
   t = 0; ents = new Map<number, Ent>(); events: Event[] = []; over: "" | "win" | "lose" = ""; why: "fire" | "gatherers" | "hunters" = "fire";
   grid = new Uint8Array(SIZE * SIZE); // 0 free, 1 water, 2 blocked, 3 and 4 a gate that only opens for that tribe
   res: Cost[] = [{ food: 80, wood: 60, stone: 0 }, { food: 200, wood: 150, stone: 60 }];
-  seed: number; wave = 0; nextRaid = K.firstRaid; enemyTrain = 20; gone = false; people: Person[] = []; private luck = [0, 0]; private warned = false;
+  seed: number; land: Land = "valley"; water: Water = "river"; wave = 0; nextRaid = K.firstRaid; enemyTrain = 20; gone = false; people: Person[] = []; private luck = [0, 0]; private warned = false;
   stats = { hatched: 0, tamed: 0, stolen: 0, lostEggs: 0 };
   private next = 1; private rs: number;
 
   constructor(seed: number) {
-    this.seed = seed; this.rs = (seed * 48271 + 11) % 2147483647 || 1;
+    this.seed = seed; this.rs = (seed * 48271 + 11) % 2147483647 || 1; for (let i = 0; i < 5; i++) this.rand(); this.land = (["valley", "plains", "jungle"] as const)[this.rand() * 3 | 0]!; this.water = (["river", "bends", "streams", "lakes"] as const)[this.rand() * 4 | 0]!;
     for (let tries = 0; tries < 30; tries++) { this.ents.clear(); this.grid.fill(0); this.next = 1; this.people = []; this.makeMap(); if (this.fair()) break; }
   }
+  save() { const { events: _, ents, grid, ...rest } = this; return JSON.stringify({ v: SAVE, ...rest, ents: [...ents.values()], grid: grid.join("") }); }
+  static load(text: string) { const { v, ents, grid, ...rest } = JSON.parse(text); if (v !== SAVE) throw new Error(`made by another version (${v})`); const s = new Sim(rest.seed); Object.assign(s, rest); s.ents = new Map((ents as Ent[]).map(e => [e.id, e])); s.grid = Uint8Array.from(grid as string, Number); return s; }
   rand() { this.rs = (this.rs * 16807) % 2147483647; return this.rs / 2147483647; }
   private rr(a: number, b: number) { return a + this.rand() * (b - a); }
   get(id: number) { return this.ents.get(id); }
@@ -86,13 +92,17 @@ export class Sim {
 
   // ---- map: one half is made up, the other half is the same thing turned around, so it is always fair
   private makeMap() {
-    const S = SIZE, r = () => this.rand(), ph = r() * 6, amp = this.rr(1.5, 3.5), fords = [this.rr(.12, .2), .5, 0]; fords[2] = 1 - fords[0]!;
+    const S = SIZE, H = S / 2, r = () => this.rand(), th = r() * 6.283, k = 21.5 / Math.max(Math.abs(Math.cos(th)), Math.abs(Math.sin(th))) * this.rr(.92, 1);
+    const bx = Math.round(H + Math.cos(th) * k) + .5, bz = Math.round(H + Math.sin(th) * k) + .5; // your camp can be anywhere along the edge, and theirs is straight across
+    const len = Math.hypot(bx - H, bz - H), ax = (bx - H) / len, az = (bz - H) / len, along = (x: number, z: number) => (x - H) * ax + (z - H) * az, across = (x: number, z: number) => (x - H) * -az + (z - H) * ax; // two directions: toward your camp, and sideways
+    const bend = this.water === "bends" ? this.rr(4.5, 7) : this.rr(1, 2.5), f1 = this.rr(.1, .16), f2 = this.rr(.24, .34), sgn = r() < .5 ? -1 : 1, flow = (q: number) => sgn * (Math.sin(q * f1) * bend + Math.sin(q * f2) * bend * .3), fords = [0, this.rr(17, 24)], off = this.rr(8, 10), lakes: [number, number, number][] = [];
+    if (this.water === "lakes") for (let i = 0; i < 40 && lakes.length < 5; i++) { const x = this.rr(6, S - 6), z = this.rr(6, S - 6), R = this.rr(2.6, 5); if (along(x, z) < 0 || Math.hypot(x - bx, z - bz) < R + 11 || lakes.some(l => Math.hypot(l[0] - x, l[1] - z) < l[2] + R + 4) || Math.hypot(2 * (x - H), 2 * (z - H)) < 2 * R + 4) continue; lakes.push([x, z, R]); }
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-      const u = (i + j) / (2 * S), a = (i - j) / Math.SQRT2, side = u < .5 ? 1 : -1, w = side * Math.sin(Math.min(u, 1 - u) * 14 + ph) * amp * Math.min(1, Math.abs(u - .5) * 6);
-      if (Math.abs(a - w) < 1.7 && !fords.some(f => Math.abs(u - f) < .035)) this.grid[j * S + i] = 1;
+      let p = along(i + .5, j + .5), q = across(i + .5, j + .5); if (p < 0) { p = -p; q = -q; } const x = H + p * ax - q * az, z = H + p * az + q * ax; // both halves come from the same numbers
+      const wet = this.water === "lakes" ? lakes.some(l => { const a = Math.atan2(z - l[1], x - l[0]); return Math.hypot(x - l[0], z - l[1]) < l[2] * (1 + .16 * Math.sin(a * 3 + l[0]) + .1 * Math.sin(a * 5 + l[1])); }) : !fords.some(f => Math.abs(Math.abs(q) - f) < 2.3) && Math.abs(p - (this.water === "streams" ? off + flow(q) * .8 : flow(q))) < (this.water === "streams" ? 1.35 : 1.8);
+      if (wet) this.grid[j * S + i] = 1;
     }
     const both = (kind: Kind, x: number, z: number, more: () => Partial<Ent> = () => ({})) => { if (!this.free(x, z) || !this.free(S - x, S - z)) return false; this.add(kind, WILD, x, z, more()); this.add(kind, WILD, S - x, S - z, more()); return true; };
-    const bx = 14.5, bz = S - 14.5;
     this.add("fire", PLAYER, bx, bz); this.add("fire", ENEMY, S - bx, S - bz);
     const a0 = r() * 6.28;
     const tx = Math.cos(a0 + 4.95) * 5.6, tz = Math.sin(a0 + 4.95) * 5.6; this.add("hut", PLAYER, bx + tx, bz + tz); this.add("hut", ENEMY, S - bx - tx, S - bz - tz);
@@ -102,7 +112,7 @@ export class Sim {
     const nests: [number, number][] = [];
     const nest = (here: Species, there: Species, guards: number, eggs: number, dmin: number, dmax: number) => {
       for (let k = 0; k < 200; k++) {
-        const x = this.rr(5, S - 5), z = this.rr(5, S - 5), d = Math.hypot(x - bx, z - bz); if (d < dmin || d > dmax || x - z > -5) continue;
+        const x = this.rr(5, S - 5), z = this.rr(5, S - 5), d = Math.hypot(x - bx, z - bz); if (d < dmin || d > dmax || along(x, z) < 4) continue;
         if (nests.some(n => Math.hypot(n[0] - x, n[1] - z) < 11) || !this.free(x, z)) continue;
         nests.push([x, z]);
         for (const [X, Z, kind] of [[x, z, here], [S - x, S - z, there]] as const) this.nest(kind, X, Z, guards || DINO[kind].guards, eggs || DINO[kind].eggs);
@@ -112,12 +122,12 @@ export class Sim {
     nest("raptor", "raptor", 1, 2, 15, 21); nest("raptor", "raptor", 2, 3, 26, 40);
     const kinds: Species[] = ["trike", "galli", "para", "anky", "theri", "ptera"]; for (let i = 5; i > 0; i--) { const j = r() * (i + 1) | 0; [kinds[i], kinds[j]] = [kinds[j]!, kinds[i]!]; } // every world has all of them, three on each side
     nest(kinds[0]!, kinds[1]!, 0, 0, 17, 32); nest(kinds[2]!, kinds[3]!, 0, 0, 20, 44); nest(kinds[4]!, kinds[5]!, 0, 0, 20, 50);
-    const far = r() < .5; for (let k = 0; k < 80; k++) { const x = this.rr(6, 15), z = this.rr(6, 15), X = far ? S - x : x, Z = far ? S - z : z; if (Math.abs(x - z) > 9 || !this.free(X, Z) || !this.free(X + 2, Z) || !this.free(X - 2, Z) || nests.some(n => Math.hypot(n[0] - X, n[1] - Z) < 9 || Math.hypot(S - n[0] - X, S - n[1] - Z) < 9)) continue; nests.push([X, Z]); this.nest("rex", X, Z, 1, 1); break; } // one T. rex, in a corner just as far from both camps
+    const side = r() < .5 ? -1 : 1; for (let k = 0; k < 160; k++) { const q = side * this.rr(20, 40), p = this.rr(-6, 6), X = H + p * ax - q * az, Z = H + p * az + q * ax; if (X < 6 || Z < 6 || X > S - 6 || Z > S - 6 || !this.free(X, Z) || !this.free(X + 2, Z) || !this.free(X - 2, Z) || nests.some(n => Math.hypot(n[0] - X, n[1] - Z) < 8 || Math.hypot(S - n[0] - X, S - n[1] - Z) < 8)) continue; nests.push([X, Z]); this.nest("rex", X, Z, 1, 1); break; } // one T. rex, off to the side, just as far from both camps
     const clear = (x: number, z: number, q = 1) => Math.hypot(x - bx, z - bz) > 9.5 * q && Math.hypot(x - S + bx, z - S + bz) > 9.5 * q && !nests.some(n => Math.hypot(n[0] - x, n[1] - z) < 4 || Math.hypot(S - n[0] - x, S - n[1] - z) < 4);
     const grove = (x: number, z: number, n: number, sp: number) => { for (let i = 0; i < n; i++) { const X = Math.floor(x + this.rr(-sp, sp)) + .5, Z = Math.floor(z + this.rr(-sp, sp)) + .5; if (clear(X, Z, .8)) both("tree", X, Z); } };
     grove(bx + Math.cos(a0 + 4) * 11, bz + Math.sin(a0 + 4) * 11, 16, 3);
-    for (let i = 0; i < 17; i++) { const x = this.rr(3, S - 3), z = this.rr(3, S - 3); if (x - z < 0 && clear(x, z)) grove(x, z, this.rr(6, 15) | 0, 3.2); }
-    for (let i = 0; i < 5; i++) { const x = this.rr(4, S - 4), z = this.rr(4, S - 4); if (x - z < -4 && clear(x, z)) { both("berry", x, z); both("berry", x + 1.6, z + .5); } const X = this.rr(4, S - 4), Z = this.rr(4, S - 4); if (X - Z < -4 && clear(X, Z)) both("rock", X, Z); }
+    const wood = { valley: [34, 6, 15, 3.2], plains: [20, 3, 9, 3.8], jungle: [52, 8, 17, 3.4] }[this.land]!; for (let i = 0; i < wood[0]!; i++) { const x = this.rr(3, S - 3), z = this.rr(3, S - 3); if (along(x, z) > 0 && clear(x, z)) grove(x, z, this.rr(wood[1]!, wood[2]!) | 0, wood[3]!); }
+    for (let i = 0; i < 9; i++) { const x = this.rr(4, S - 4), z = this.rr(4, S - 4); if (along(x, z) > 3 && clear(x, z)) { both("berry", x, z); both("berry", x + 1.6, z + .5); } const X = this.rr(4, S - 4), Z = this.rr(4, S - 4); if (along(X, Z) > 3 && clear(X, Z)) both("rock", X, Z); }
     const ex = S - bx, ez = S - bz; // each tribe starts with one gatherer and one hunter
     this.add("gatherer", PLAYER, bx - 1.2, bz + 2.6, { dir: 1.2, who: this.join(true, -1, -1, true) }); this.add("hunter", PLAYER, bx + 1.2, bz + 2.6, { dir: 1.9, who: this.join(false, -1, -1, true) });
     this.add("gatherer", ENEMY, ex - 1.2, ez + 2.6); this.add("hunter", ENEMY, ex + 1.2, ez + 2.6);
@@ -338,7 +348,7 @@ export class Sim {
     this.gone = true; const f = this.fire(ENEMY); this.events.push({ t: "msg", x: f?.x ?? 0, z: f?.z ?? 0, text: "The other tribe lost its last gatherer and is leaving" });
     if (raided) { const l = this.loot(), eggs = this.list(e => e.team === ENEMY && isBuilding(e)).flatMap(e => e.eggs), n = eggs.length; eggs.forEach((g, i) => l.home?.eggs.push({ ...g, left: K.hatchTime + i * 12 })); this.events.push({ t: "msg", x: 0, z: 0, text: `You took everything: ${l.food} food, ${l.wood} wood, ${l.stone} stone${n ? `, ${n} egg${n > 1 ? "s" : ""}` : ""}` }); }
     for (const e of this.list(e => e.team === ENEMY)) { if (isBuilding(e)) { this.events.push({ t: "die", x: e.x, z: e.z, team: ENEMY, kind: e.kind }); this.remove(e); } }
-    for (const e of this.list(e => e.team === ENEMY && e.hp > 0)) { this.order(e, "move", 0, SIZE - 2, 2); e.back = e.age + 40; }
+    for (const e of this.list(e => e.team === ENEMY && e.hp > 0)) { this.order(e, "move", 0, Math.max(2, Math.min(SIZE - 2, e.x + (e.x - SIZE / 2) * 3)), Math.max(2, Math.min(SIZE - 2, e.z + (e.z - SIZE / 2) * 3))); e.back = e.age + 40; }
   }
   /** Little by little they put up a wall that faces you, with a gate in the middle. */
   private palisade(f: Ent, mine: Ent) {

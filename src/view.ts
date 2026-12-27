@@ -1,6 +1,6 @@
 // Draws the world small, then blows it up into chunky pixels with stepped light and dark edges.
 import * as THREE from "three";
-import { Sim, SIZE, PLAYER, ENEMY, WILD, RADIUS, isUnit, isBuilding, isWall, flies, radius, type Building, type Ent } from "./sim.ts";
+import { Sim, SIZE, PLAYER, ENEMY, WILD, RADIUS, isUnit, isBuilding, isWall, flies, radius, type Building, type Ent, type Land } from "./sim.ts";
 import { K, DINO } from "./constants.ts";
 import { settings } from "./settings.ts";
 import { makeModels, material, twoSided, noise, assemble, buildable } from "./models.ts";
@@ -22,6 +22,12 @@ if(e*range>.85)a=a*.45+vec3(.02,.015,.025);
 gl_FragColor=vec4(floor(a*31.+.5)/31.,1.);}`,
 };
 
+/** Ground, grass and leaf colors for each kind of land. */
+const LANDS: Record<Land, { ground: number[]; blade: number[]; leaf: [number, number, number]; tall: number; ferns: number }> = {
+  valley: { ground: [0x3a4728, 0x475531, 0x55643a, 0x657442, 0x77834c], blade: [0x748044, 0x5c6e38, 0x8c9450, 0x4a5c30, 0xa09a58], leaf: [1, 1, 1], tall: 1, ferns: 170 },
+  plains: { ground: [0x5c5230, 0x71643a, 0x877746, 0x9c8a52, 0xb09c60], blade: [0xb09a54, 0x94803f, 0xc8b068, 0x7e7038, 0xd8c47c], leaf: [1.45, 1.12, .62], tall: 1.7, ferns: 40 },
+  jungle: { ground: [0x1f3a2c, 0x294936, 0x34583e, 0x416a48, 0x527c50], blade: [0x4a7a48, 0x356540, 0x629450, 0x28503a, 0x80a858], leaf: [.66, .98, .82], tall: 1.2, ferns: 340 },
+};
 /** The zoom you start with, and the one Space goes back to. */
 export const ZOOM = 22;
 
@@ -31,7 +37,7 @@ export class View {
   W = 640; H = 360; pixel = 2; zoom = ZOOM; cx = 14; cz = 58; selected = new Set<number>(); hover = 0;
   private rt: THREE.WebGLRenderTarget; private post: THREE.ShaderMaterial; private quad = new THREE.Scene(); private qcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private sun = new THREE.DirectionalLight(); private sky = new THREE.HemisphereLight(); private fires: THREE.PointLight[] = []; private flames: THREE.InstancedMesh; private land?: THREE.Group;
-  private faded = material.clone(); private frame = 0; private shots: { a: THREE.Vector3; b: THREE.Vector3; t: number; m: THREE.Mesh }[] = []; private puffs: { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; c: string; g?: number; size?: number; heart?: boolean; smoke?: number }[] = []; private words: { x: number; z: number; t: number; s: string; c: string }[] = []; private rings: { x: number; z: number; t: number; c: string; r: number }[] = []; private cuts: { x: number; z: number; t: number; a: number }[] = []; private jolt = 0; private fume = 0; private alarm = 9;
+  private faded = material.clone(); private leaves = twoSided(material.clone()) as THREE.MeshLambertMaterial; private frame = 0; private shots: { a: THREE.Vector3; b: THREE.Vector3; t: number; m: THREE.Mesh }[] = []; private puffs: { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; c: string; g?: number; size?: number; heart?: boolean; smoke?: number }[] = []; private words: { x: number; z: number; t: number; s: string; c: string }[] = []; private rings: { x: number; z: number; t: number; c: string; r: number }[] = []; private cuts: { x: number; z: number; t: number; a: number }[] = []; private jolt = 0; private fume = 0; private alarm = 9;
   ghost?: { mesh: THREE.Group; ok: boolean; kind: string }; night = 0; get calm() { return settings.calm; } onWork?: (w: Work, x: number, z: number) => void;
 
   constructor(canvas: HTMLCanvasElement, over: HTMLCanvasElement, public sim: Sim) {
@@ -52,17 +58,18 @@ export class View {
 
   // ---- ground, water, grass
   private makeLand() {
+    const L = LANDS[this.sim.land]; for (const m of [this.leaves, this.faded]) m.color.setRGB(...L.leaf);
     const g = new THREE.Group(), s = this.sim, N = SIZE * 16, cv = document.createElement("canvas"); cv.width = cv.height = N; const cx = cv.getContext("2d")!, im = cx.createImageData(N, N), hx = (c: number) => [c >> 16 & 255, c >> 8 & 255, c & 255], o = s.seed % 97;
-    const gr = [0x3a4728, 0x475531, 0x55643a, 0x657442, 0x77834c].map(hx), di = [0x4a3a2c, 0x5e4a37, 0x725c44, 0x876e52, 0x9a8162].map(hx), wa = [0x1c3a44, 0x24505c, 0x2f6670, 0x428088, 0x6fa8a4].map(hx);
+    const gr = L.ground.map(hx), di = [0x4a3a2c, 0x5e4a37, 0x725c44, 0x876e52, 0x9a8162].map(hx), wa = [0x1c3a44, 0x24505c, 0x2f6670, 0x428088, 0x6fa8a4].map(hx);
     const wet = (x: number, z: number) => { let m = 0; const i = Math.floor(x - .5), j = Math.floor(z - .5), u = x - .5 - i, v = z - .5 - j; for (const [a, b, w] of [[0, 0, (1 - u) * (1 - v)], [1, 0, u * (1 - v)], [0, 1, (1 - u) * v], [1, 1, u * v]] as const) if (s.grid[Math.min(SIZE - 1, Math.max(0, j + b)) * SIZE + Math.min(SIZE - 1, Math.max(0, i + a))] === 1) m += w; return m; };
     const spots = s.list(e => e.kind === "fire" || e.kind === "nest"), dirt = (x: number, z: number) => { let d = 1.65 - noise(x * .2 + 50 + o, z * .2 + 7) * 1.05; for (const e of spots) d = Math.min(d, Math.hypot(x - e.x, z - e.z) / (e.kind === "fire" ? 6 : 2.6) + (noise(x * 1.4, z * 1.4) - .5) * .7); return d; };
     const mask = new Uint8Array(N * N >> 4);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i / 16, z = j / 16, f = noise(x * 3 + 7, z * 4), n = noise(x * .55 + o, z * .8) * .55 + f * .45 + ((i * 7 + j * 13) % 5 - 2) * .02, w = wet(x, z) + (f - .5) * .35; let c: number[], land = 1; if (w > .5) { c = wa[Math.max(0, Math.min(4, (w > .62 ? noise(x * 1.2, z * 5 + o) * 6 - 1.2 : 3.4) | 0))]!; land = 0; } else if (w > .22 || dirt(x, z) + (f - .5) * .5 < .92) { c = di[Math.max(0, Math.min(4, (n * 7 - 1.1) | 0))]!; land = 0; } else c = gr[Math.max(0, Math.min(4, (n * 7.2 - 1.2) | 0))]!; const k = (j * N + i) * 4; im.data[k] = c[0]!; im.data[k + 1] = c[1]!; im.data[k + 2] = c[2]!; im.data[k + 3] = 255; if (land && !(i & 3) && !(j & 3)) mask[(j >> 2) * (N >> 2) + (i >> 2)] = 1; }
     cx.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(cv); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.repeat.set(3, 3); t.offset.set(-1, -1); const m = new THREE.Mesh(new THREE.PlaneGeometry(SIZE * 3, SIZE * 3).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: t })); m.position.set(SIZE / 2, 0, SIZE / 2); m.receiveShadow = true; g.add(m); // the ground carries on past the map, so there is never an empty edge
     // grass in square patches, so patches off screen cost nothing
-    let sd = 7; const R = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }, blade = new THREE.BufferGeometry(); blade.setAttribute("position", new THREE.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, 0, 1, 0], 3)); blade.setAttribute("normal", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); const gm = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), O = new THREE.Object3D(), cols = [0x748044, 0x5c6e38, 0x8c9450, 0x4a5c30, 0xa09a58].map(C), Q = 12;
-    for (let J = 0; J < SIZE; J += Q) for (let I = 0; I < SIZE; I += Q) { const im = new THREE.InstancedMesh(blade, gm, 1300); let n = 0; for (let k = 0; k < 420; k++) { const x = I + R() * Q, z = J + R() * Q; if (!mask[(z * 4 | 0) * (N >> 2) + (x * 4 | 0)] || noise(x * .9 + 3, z * .9) < .4) continue; const hh = .12 + R() * .24; for (let b = 0; b < 3; b++) { O.position.set(x + (R() - .5) * .25, 0, z + (R() - .5) * .12); O.rotation.set(-.35, 0, (R() - .5) * .9); O.scale.set(.06 + R() * .04, hh, 1); O.updateMatrix(); im.setMatrixAt(n, O.matrix); im.setColorAt(n++, cols[R() * 5 | 0]!); } } im.count = n; im.receiveShadow = true; im.computeBoundingSphere(); g.add(im); }
-    const fm = this.models.fern!.parts[0]!.geo; for (let k = 0; k < 170; k++) { const x = 2 + R() * (SIZE - 4), z = 2 + R() * (SIZE - 4); if (!s.free(x, z) || !mask[(z * 4 | 0) * (N >> 2) + (x * 4 | 0)] || spots.some(e => Math.hypot(e.x - x, e.z - z) < 7)) continue; const f = new THREE.Mesh(fm, material); f.position.set(x, 0, z); f.rotation.y = R() * 6; f.scale.setScalar(.7 + R() * .6); f.castShadow = f.receiveShadow = true; g.add(f); }
+    let sd = 7; const R = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }, blade = new THREE.BufferGeometry(); blade.setAttribute("position", new THREE.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, 0, 1, 0], 3)); blade.setAttribute("normal", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); const gm = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), O = new THREE.Object3D(), cols = L.blade.map(C), Q = 12;
+    for (let J = 0; J < SIZE; J += Q) for (let I = 0; I < SIZE; I += Q) { const im = new THREE.InstancedMesh(blade, gm, 1300); let n = 0; for (let k = 0; k < 420; k++) { const x = I + R() * Q, z = J + R() * Q; if (!mask[(z * 4 | 0) * (N >> 2) + (x * 4 | 0)] || noise(x * .9 + 3, z * .9) < .4) continue; const hh = (.12 + R() * .24) * L.tall; for (let b = 0; b < 3; b++) { O.position.set(x + (R() - .5) * .25, 0, z + (R() - .5) * .12); O.rotation.set(-.35, 0, (R() - .5) * .9); O.scale.set(.06 + R() * .04, hh, 1); O.updateMatrix(); im.setMatrixAt(n, O.matrix); im.setColorAt(n++, cols[R() * 5 | 0]!); } } im.count = n; im.receiveShadow = true; im.computeBoundingSphere(); g.add(im); }
+    const fm = this.models.fern!.parts[0]!.geo; for (let k = 0; k < L.ferns; k++) { const x = 2 + R() * (SIZE - 4), z = 2 + R() * (SIZE - 4); if (!s.free(x, z) || !mask[(z * 4 | 0) * (N >> 2) + (x * 4 | 0)] || spots.some(e => Math.hypot(e.x - x, e.z - z) < 7)) continue; const f = new THREE.Mesh(fm, this.leaves); f.position.set(x, 0, z); f.rotation.y = R() * 6; f.scale.setScalar(.7 + R() * .6); f.castShadow = f.receiveShadow = true; g.add(f); }
     return g;
   }
 
@@ -150,7 +157,7 @@ export class View {
     }); this.flames.count = n; this.flames.instanceMatrix.needsUpdate = true; if (this.flames.instanceColor) this.flames.instanceColor.needsUpdate = true;
   }
   private fadeTrees() { // a tree turns see-through while someone stands behind it
-    if (this.frame % 8) return; const u = this.sim.list(e => isUnit(e) || e.kind === "egg" || (e.kind === "nest" && e.eggs.length > 0)); for (const e of this.sim.ents.values()) { if (e.kind !== "tree") continue; const l = this.looks.get(e.id); if (!l) continue; const hide = u.some(q => Math.abs(q.x - e.x) < 1.9 && q.z < e.z + .2 && q.z > e.z - 4.6), m = hide ? this.faded : material; const k = this.skinOf(l); if (k.material !== m) k.material = m; }
+    if (this.frame % 8) return; const u = this.sim.list(e => isUnit(e) || e.kind === "egg" || (e.kind === "nest" && e.eggs.length > 0)); for (const e of this.sim.ents.values()) { if (e.kind !== "tree") continue; const l = this.looks.get(e.id); if (!l) continue; const hide = u.some(q => Math.abs(q.x - e.x) < 1.9 && q.z < e.z + .2 && q.z > e.z - 4.6), m = hide ? this.faded : this.leaves; const k = this.skinOf(l); if (k.material !== m) k.material = m; }
   }
   screen(x: number, y: number, z: number) { const v = new THREE.Vector3(x, y, z).project(this.cam); return { x: (v.x + 1) / 2 * this.W, y: (1 - v.y) / 2 * this.H }; }
   ground(px: number, py: number) { const v = new THREE.Vector3(px / this.W * 2 - 1, 1 - py / this.H * 2, -1).unproject(this.cam), d = new THREE.Vector3(0, 0, -1).applyQuaternion(this.cam.quaternion), t = -v.y / d.y; return { x: v.x + d.x * t, z: v.z + d.z * t }; }
