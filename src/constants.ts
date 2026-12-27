@@ -12,6 +12,7 @@ export const DEFAULTS = {
   familyTime: 5, childGrow: 25, breedTime: 6,
   perTent: 5, tribeTrain: 36, tribeGrow: 85, tribeEgg: 200,
   dayLength: 300,
+  farmGrows: 1.4, farmHolds: 90, treeBack: 150, treeGrow: 90,
 };
 export const K = { ...DEFAULTS };
 export type Cost = { food: number; wood: number; stone: number };
@@ -22,12 +23,13 @@ export const COST: Record<string, Cost> = {
   pen: { food: 0, wood: 40, stone: 20 },
   wall: { food: 0, wood: 5, stone: 0 },
   gate: { food: 0, wood: 25, stone: 10 },
+  farm: { food: 0, wood: 40, stone: 0 },
 };
 /** Seconds one gatherer needs to build it. */
-export const BUILD: Record<string, number> = { hut: 12, pen: 12, wall: 2.2, gate: 6 };
-export type Species = "raptor" | "trike" | "galli" | "para" | "anky" | "theri" | "ptera" | "rex";
+export const BUILD: Record<string, number> = { hut: 12, pen: 12, wall: 2.2, gate: 6, farm: 9 };
+export type Species = "raptor" | "trike" | "galli" | "para" | "anky" | "theri" | "ptera" | "rex" | "boa" | "wolf";
 /** r = body radius, long = extra reach, wall = damage to walls and gates, tall = height for labels, leg = hip height. */
-export type Dino = { name: string; job: string; hp: number; speed: number; power: number; r: number; long: number; wall: number; tall: number; leg: number; guards: number; eggs: number; armor?: number; flies?: boolean; steals?: boolean; gives?: "food" | "wood" };
+export type Dino = { name: string; job: string; hp: number; speed: number; power: number; r: number; long: number; wall: number; tall: number; leg: number; guards: number; eggs: number; armor?: number; flies?: boolean; steals?: boolean; swims?: boolean; boss?: boolean; /** At home in the cold, and has pups instead of eggs. */ winter?: boolean; gives?: "food" | "wood" };
 export const DINO: Record<Species, Dino> = {
   raptor: { name: "Utahraptor", job: "fast attacker", hp: 100, speed: 5, power: 15, r: .7, long: 0, wall: .4, tall: 2.5, leg: 1.2, guards: 1, eggs: 2 },
   trike: { name: "Triceratops", job: "breaks walls and tents", hp: 260, speed: 2.7, power: 17, r: 1.25, long: 1, wall: 4, tall: 3.2, leg: 1.5, guards: 1, eggs: 2 },
@@ -36,5 +38,7 @@ export const DINO: Record<Species, Dino> = {
   anky: { name: "Ankylosaurus", job: "armored guard", hp: 230, speed: 2.3, power: 22, r: 1.2, long: .9, wall: 1, tall: 2.1, leg: 1.1, guards: 1, eggs: 2, armor: .5 },
   theri: { name: "Therizinosaurus", job: "cuts lots of wood", hp: 210, speed: 2.8, power: 19, r: .95, long: .8, wall: .6, tall: 4.1, leg: 1.8, guards: 1, eggs: 2, gives: "wood" },
   ptera: { name: "Pteranodon", job: "flies over water and walls", hp: 60, speed: 6, power: 7, r: .6, long: .4, wall: .2, tall: 3.4, leg: 1, guards: 2, eggs: 2, flies: true },
-  rex: { name: "T. rex", job: "the strongest fighter", hp: 620, speed: 3.5, power: 44, r: 1.45, long: 1.7, wall: 2, tall: 4.1, leg: 2.3, guards: 1, eggs: 1 },
+  rex: { name: "T. rex", job: "the strongest fighter", hp: 620, speed: 3.5, power: 44, r: 1.45, long: 1.7, wall: 2, tall: 4.1, leg: 2.3, guards: 1, eggs: 1, boss: true },
+  boa: { name: "Titanoboa", job: "a giant snake that swims, and holds its prey", hp: 520, speed: 3.2, power: 27, r: 1.15, long: 1.5, wall: .4, tall: 2, leg: 2.7, guards: 1, eggs: 1, swims: true, boss: true },
+  wolf: { name: "Dire wolf", job: "fast pack hunter, stronger in the snow", hp: 80, speed: 5, power: 11, r: .6, long: .1, wall: .2, tall: 1.9, leg: 1, guards: 0, eggs: 0, winter: true },
 };

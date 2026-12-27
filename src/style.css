@@ -32,7 +32,8 @@ button:focus-visible{outline:3px solid transparent;z-index:1;filter:brightness(1
 #who span{display:flex;gap:6px;align-items:center;white-space:pre}#who i{font-style:normal;margin-left:-6px}
 #acts{display:flex;flex-wrap:wrap;gap:2px}
 #acts button{pointer-events:auto;display:grid;justify-items:center;gap:4px;min-width:118px;border-width:10px 12px 14px;border-image-width:16px;padding:0}
-#acts button:nth-child(3),#acts button:nth-child(7){margin-left:12px}
+#acts button:nth-child(3),#acts button:nth-child(8){margin-left:12px}
+#sky{position:absolute;left:0;top:0;margin:0;padding:1px 6px 2px 3px;display:flex;gap:4px;align-items:center;font-size:18px;line-height:1;background:#140e0c;color:var(--bone);pointer-events:none}
 #acts small{display:flex;gap:9px;min-height:18px;align-items:center;font:20px/1 "Jersey 15",monospace;color:#43200f}
 #acts small span{display:flex;gap:3px;align-items:center}
 #acts .poor>.ico{opacity:.45}
@@ -55,7 +56,8 @@ dialog li b{font-weight:400;color:#ffb35a;text-align:right}
 dialog .row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
 dialog .main{color:#ffe9c0;border-image-source:url("../art/ui/main.png");min-width:150px}
 dialog .main:active{border-image-source:url("../art/ui/main-down.png")}
-@media(max-width:1330px){#acts{gap:0}#acts button{min-width:0;width:94px}#acts button>.ico{width:60px;height:45px}#acts button:nth-child(3),#acts button:nth-child(7){margin-left:6px}#acts small{gap:4px;font-size:18px}}
+@media(max-width:1500px){#acts{gap:0}#acts button{min-width:0;width:94px}#acts button>.ico{width:60px;height:45px}#acts button:nth-child(3),#acts button:nth-child(8){margin-left:6px}#acts small{gap:4px;font-size:18px}}
+@media(max-width:1230px){#acts button{width:83px;font-size:19px}#acts small{gap:1px;font-size:16px;letter-spacing:-.5px}#acts small span{gap:1px}#acts small .ico{width:12px;height:11px}}
 @media(max-width:700px){
 body{font-size:20px}
 #top{flex-wrap:wrap}

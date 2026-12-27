@@ -2,7 +2,7 @@
 import type { Event } from "./sim.ts";
 import { settings } from "./settings.ts";
 
-let ac: BaseAudioContext | undefined, fx: GainNode, tune: GainNode, wild: GainNode, noise: AudioBuffer, wind: GainNode, glow: GainNode;
+let ac: BaseAudioContext | undefined, fx: GainNode, tune: GainNode, wild: GainNode, noise: AudioBuffer, wind: GainNode, glow: GainNode, drops: GainNode;
 const ear = { x: 0, z: 0, half: 14 }, last = new Map<string, number>(), rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 export function setup(ctx: BaseAudioContext) {
@@ -10,7 +10,7 @@ export function setup(ctx: BaseAudioContext) {
   fx = new GainNode(ctx); wild = new GainNode(ctx, { gain: 0 }); fx.connect(squash); wild.connect(squash); tune = new GainNode(ctx); tune.connect(squash); beat = 0; due = 0;
   noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const loop = (type: BiquadFilterType, f: number) => { const s = new AudioBufferSourceNode(ctx, { buffer: noise, loop: true }), q = new BiquadFilterNode(ctx, { type, frequency: f, Q: .6 }), g = new GainNode(ctx, { gain: 0 }); s.connect(q).connect(g).connect(wild); s.start(); return g; };
-  wind = loop("bandpass", 420); glow = loop("lowpass", 240); volume();
+  wind = loop("bandpass", 420); glow = loop("lowpass", 240); drops = loop("bandpass", 2600); volume();
 }
 /** Browsers only allow sound after a click, a tap or a key. */
 export function wake() { if (!ac) setup(new AudioContext()); if (ac instanceof AudioContext && ac.state !== "running") void ac.resume(); }
@@ -42,6 +42,7 @@ export const SOUNDS = {
   growl: (o, p) => growl(o, 0, p), chirp: o => chirp(o, 0), hatch: o => { for (let i = 0; i < 4; i++) hiss(o, i * .09 + rnd(0, .04), 3600, 2200, .03, .4); chirp(o, .5); chirp(o, .85, .12); }, tame: o => { [294, 349, 440, 587].forEach((f, i) => bone(o, i * .11, f, .24)); chirp(o, .55, .1); }, grow: o => { growl(o, 0, 1.15); [294, 440].forEach((f, i) => bone(o, .3 + i * .12, f, .2)); },
   born: o => { drum(o, 0, .5); drum(o, .13, .4); bone(o, .24, 440, .2); bone(o, .34, 587, .2); }, built: o => { drum(o, 0); drum(o, .16, .6); [294, 392, 440].forEach((f, i) => bone(o, .28 + i * .1, f, .24)); }, safe: o => [392, 440, 587].forEach((f, i) => bone(o, i * .1, f, .26)), stolen: o => { [587, 440, 311].forEach((f, i) => bone(o, i * .12, f, .3)); }, grab: (o, p) => { hiss(o, 0, 900, 2600, .12, .25); bone(o, .08, 494 * p, .18); },
   raid: o => { for (const w of [0, .75]) { note(o, w, 92, w ? 147 : 110, w ? 1.3 : .6, .5, "sawtooth", .09, 640); note(o, w, 184, w ? 294 : 220, w ? 1.3 : .6, .14, "sawtooth", .12, 900); } [0, .25, .5, .75, 1, 1.25].forEach(w => drum(o, w, .55)); },
+  hold: (o, p) => { hiss(o, 0, 5200 * p, 3400, .9, .5, "bandpass", .08, 1.2); note(o, .1, 90, 55, .5, .3, "sawtooth", .1, 300); }, howl: (o, p) => { for (const [w, f] of [[0, 1], [.55, 1.19]] as const) { note(o, w, 270 * f * p, 430 * f * p, .5, .16, "triangle", .15); note(o, w + .45, 430 * f * p, 330 * f * p, 1.3, .16, "triangle", .06); } },
   win: o => { [0, .2, .4, .5, .6].forEach(w => drum(o, w, .7)); [294, 349, 440, 587, 698, 880].forEach((f, i) => bone(o, .2 + i * .13, f, .3)); }, lose: o => { hiss(o, 0, 3800, 700, 1.6, .4, "bandpass", .05); [440, 349, 294, 220].forEach((f, i) => bone(o, .3 + i * .28, f, .26)); drum(o, 1.5, .6); },
 } satisfies Record<string, (o: Out, p: number) => void>;
 export type Sound = keyof typeof SOUNDS;
@@ -55,9 +56,10 @@ export function play(name: Sound, x?: number, z?: number, vol = 1) {
 
 export function hear(events: Event[]) {
   for (const e of events) {
+    if (e.t === "sky") { if (e.text?.includes("wolves")) play("howl"); continue; }
     if (e.t === "built" && e.kind === "wall") { play("build", e.x, e.z); continue; } if (e.t === "grow" && e.kind !== "dino") { play("born", e.x, e.z); continue; }
     const own = e.team === 0, beast = e.kind === "dino" || e.kind === "baby";
-    if (e.t === "hit") play(e.kind === "fire" ? "burn" : e.by === "dino" && e.species !== "trike" && e.species !== "anky" && e.species !== "para" ? "claw" : "hit", e.x, e.z, .8); else if (e.t === "die") play(beast ? "beast" : ["hut", "pen", "fire", "wall", "gate"].includes(e.kind ?? "") ? "crash" : "fall", e.x, e.z);
+    if (e.t === "hit") play(e.kind === "fire" ? "burn" : e.by === "dino" && e.species !== "trike" && e.species !== "anky" && e.species !== "para" && e.species !== "boa" ? "claw" : "hit", e.x, e.z, .8); else if (e.t === "die") play(beast ? "beast" : ["hut", "pen", "fire", "wall", "gate"].includes(e.kind ?? "") ? "crash" : "fall", e.x, e.z);
     else if (e.t === "steal") { if (own) play("grab", e.x, e.z); } else if (e.t === "save") { if (own) play("safe"); } else if (e.t === "gain") { if (own) play("gain", e.x, e.z, .8); } else if (e.t === "raid") play("raid"); else if (e.t === "msg") { if (e.text?.startsWith("They")) play("stolen"); } else if (e.t === "hatch" && own) play("hatch"); else play(e.t, e.x, e.z);
   }
 }
@@ -88,11 +90,11 @@ export function music(on: boolean, raid: boolean, night: number) {
 
 // ---- nature: wind and birds by day, crickets by night, and a crackling fire you hear when you are near it
 let next = 0, bird = 0, cricket = 0, pop = 0;
-export function nature(on: boolean, x: number, z: number, half: number, night: number, fires: { x: number; z: number }[]) {
+export function nature(on: boolean, x: number, z: number, half: number, night: number, rain: number, snow: number, fires: { x: number; z: number }[]) {
   Object.assign(ear, { x, z, half }); if (!ac || ac.currentTime < next) return; const t = ac.currentTime; next = t + .1; wild.gain.setTargetAtTime(on ? (settings.nature / 100) ** 2 * 3 : 0, t, .3); if (!on || !settings.nature) return;
-  const near = fires.map(f => Math.max(0, 1 - Math.max(0, Math.hypot(f.x - x, f.z - z) - half * .4) / 14)).reduce((a, b) => Math.max(a, b), 0); wind.gain.setTargetAtTime(.05 + .035 * Math.sin(t * .31) + .02 * Math.sin(t * .83), t, .5); glow.gain.setTargetAtTime(near * .3, t, .2);
+  const near = fires.map(f => Math.max(0, 1 - Math.max(0, Math.hypot(f.x - x, f.z - z) - half * .4) / 14)).reduce((a, b) => Math.max(a, b), 0); drops.gain.setTargetAtTime(rain * .13, t, .4); wind.gain.setTargetAtTime(.05 + snow * .06 + rain * .02 + .035 * Math.sin(t * .31) + .02 * Math.sin(t * .83), t, .5); glow.gain.setTargetAtTime(near * .3, t, .2);
   const o = (pan: number): Out => { const p = new StereoPannerNode(ac!, { pan }); p.connect(wild); return { to: p, at: t + .01 }; };
   if (near > .05 && t > pop) { pop = t + rnd(.05, .45); hiss(o(rnd(-.2, .2)), 0, rnd(1400, 4200), 900, rnd(.012, .04), near * rnd(.1, .5)); }
-  if (night < .4 && t > bird) { bird = t + rnd(2.5, 8); const f = rnd(1700, 3100), q = o(rnd(-.7, .7)), v = rnd(.05, .13); for (let i = 0, n = rnd(2, 6) | 0; i < n; i++) note(q, i * rnd(.11, .16), f * rnd(.9, 1.1), f * rnd(1.1, 1.4), .08, v, "sine", .015); }
-  if (night > .5 && t > cricket) { cricket = t + rnd(.7, 1.6); const q = o(rnd(-.6, .6)), f = rnd(3900, 4400); for (let i = 0; i < 4; i++) note(q, i * .055, f, f, .04, .07 * night, "sine", .01); }
+  if (night < .4 && rain + snow < .3 && t > bird) { bird = t + rnd(2.5, 8); const f = rnd(1700, 3100), q = o(rnd(-.7, .7)), v = rnd(.05, .13); for (let i = 0, n = rnd(2, 6) | 0; i < n; i++) note(q, i * rnd(.11, .16), f * rnd(.9, 1.1), f * rnd(1.1, 1.4), .08, v, "sine", .015); }
+  if (night > .5 && rain + snow < .3 && t > cricket) { cricket = t + rnd(.7, 1.6); const q = o(rnd(-.6, .6)), f = rnd(3900, 4400); for (let i = 0; i < 4; i++) note(q, i * .055, f, f, .04, .07 * night, "sine", .01); }
 }

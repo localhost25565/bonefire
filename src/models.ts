@@ -18,6 +18,9 @@ export const material = new THREE.MeshLambertMaterial({ vertexColors: true, side
 /** Leaves and feathers are flat cards, so both sides should catch light the way the whole shape does. */
 export const twoSided = (m: THREE.Material) => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;"); }; return m; };
 twoSided(material);
+/** A material that turns white on top while it snows. All of them share one amount. */
+export const chill = { value: 0 };
+export const frosty = (m: THREE.MeshLambertMaterial) => { m.onBeforeCompile = s => { s.uniforms.uSnow = chill; s.vertexShader = "varying float vUp;\n" + s.vertexShader.replace("#include <defaultnormal_vertex>", "#include <defaultnormal_vertex>\nvUp = dot(normalize(transformedNormal), normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz));"); s.fragmentShader = "varying float vUp; uniform float uSnow;\n" + s.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .86, .95), uSnow * .72 * smoothstep(.5, .95, vUp));").replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;"); }; return m; };
 
 class Geo {
   p: number[] = []; n: number[] = []; c: number[] = []; i: number[] = [];
@@ -243,6 +246,35 @@ const therizinosaurus = (band = 0) => dino({
   hide: [0x8a7a5a, 0x3c3426, 0xc4b48c], mark: (q, a) => a < 1.6 && noise(q.x * 4, q.y * 3) > .55 ? .5 : 0, hind: [-.2, 1.8, .33, .23], feather: 560, scale: 1.0,
   more: (g, skin, on) => { on(3); lips(g, [1.3, 3.57, .1], [1.7, 3.5, .03], .009); g.loft([[1.52, 3.6, 0, .065, .07], [1.74, 3.5, 0, .015, .02]], 0x4a4034, { n: 7, s: 2, bump: 0 }); eyes(g, 1.36, 3.7, .1, .03, 0xa8642c, 0x4a3e2a); for (const k of [-1, 1]) { on(k < 0 ? 12 : 13); g.loft([[.5, 2.25, k * .36, .12, .13], [.5, 1.75, k * .5, .08, .09], [.95, 1.6, k * .46, .06, .06]], skin, { n: 8, s: 3 }); for (let i = 0; i < 22; i++) g.card(V3(.52 + rr(-.1, .1), 2.2 - i * .028, k * .52), V3(-.55, -.8, k * .15).normalize(), V3(0, .2, k).normalize(), .15, rr(.32, .5), C(i % 3 ? 0x7a6a4a : 0x3c3426)); for (const d of [-.07, 0, .07]) g.loft([[.95, 1.6, k * .46 + d, .035, .035], [1.3, 1.45, k * .46 + d * 1.5, .028, .03], [1.6, 1.12, k * .46 + d * 1.8, .005, .006]], 0x2a231b, { n: 5, s: 3, bump: 0 }); } },
 }, band);
+/** Titanoboa: 13 meters of snake, thick in the middle, with the dark saddles of a boa. */
+function titanoboa(band = 0): Model {
+  const g = new Geo(), bones: Bone[] = [["hips", -1, [0, .42, 0]]], J: [number, number, number][] = []; for (let i = 1; i <= 4; i++) bones.push(["f" + i, i - 1, [i * .65, .42 - i * .025, 0]]); bones.push(["head", 4, [3.1, .3, 0]]); for (let i = 1; i <= 8; i++) bones.push(["t" + i, i === 1 ? 0 : i + 4, [-i * .68, .42 - i * .035, 0]]);
+  for (let i = 8; i >= 1; i--) J.push([-i * .68, .3, i === 1 ? 0 : i + 4]); for (let i = 1; i <= 4; i++) J.push([i * .65, .28, i]); J.push([3.1, .14, 5]); const follow: Geo["skin"] = v => chain(v.x, 13, ...J); g.skin = follow;
+  const cell = (x: number, off: number) => ((x * 1.05 + off) % 1 + 1) % 1 - .5, skin: ColorFn = (_t, a, q) => {
+    const c = C(0x8a7040).lerp(C(0x54462a), noise(q.x * 2.2, 4) * .5), top = Math.hypot(cell(q.x, 0) * 2.3, a / 1.15), side = Math.hypot(cell(q.x, .5) * 3, (a - 1.55) / .5); c.lerp(C(0xd2bc88), ramp(1.9, 2.6, a) * .9);
+    if (top < 1.12) c.lerp(top < .86 ? C(0x1e150c) : C(0xc8a868), top < .86 ? .88 : .55); if (side < 1.15) c.lerp(side < .55 ? C(0xb89050) : C(0x20160e), .8); return c.multiplyScalar(.72 + noise(q.x * 17, a * 9) * .5);
+  };
+  g.loft([[-6.3, .05, 0, .02, .02], [-5.6, .1, 0, .1, .1], [-4.4, .2, 0, .21, .2], [-3, .33, 0, .35, .33], [-1.4, .41, 0, .45, .41], [.3, .42, 0, .46, .42], [1.6, .36, 0, .38, .36], [2.5, .29, 0, .26, .26], [3, .29, 0, .22, .22]], skin, { n: 16, s: 13, bump: .012 });
+  if (band) { g.loft([[1.95, .34, 0, .37, .35], [2.15, .32, 0, .35, .33]], band, { n: 13, s: 2, bump: 0 }); g.loft([[2.2, .32, 0, .345, .33], [2.27, .31, 0, .335, .32]], 0xe8d8b0, { n: 13, s: 1, bump: 0 }); }
+  g.skin = () => [5, 5, 0]; const face: ColorFn = (_t, a, q) => C(0x7c6438).lerp(C(0xd8c898), ramp(1.75, 2.2, a)).lerp(C(0x1e150c), a > 1.05 && a < 1.6 && q.x < 3.62 ? .85 : a < .3 ? .5 : 0).multiplyScalar(.78 + noise(q.x * 15, a * 8) * .4);
+  g.loft([[2.9, .29, 0, .21, .21], [3.15, .3, 0, .31, .2], [3.4, .3, 0, .31, .19], [3.68, .28, 0, .21, .14], [3.92, .265, 0, .13, .095], [4, .26, 0, .06, .05]], face, { n: 12, s: 4, bump: .008 }); lips(g, [3.25, .24, .315], [3.94, .235, .1], .011); eyes(g, 3.6, .37, .185, .034, 0xd8a838, 0x4a3a20);
+  g.stick([3.96, .235, 0], [4.2, .22, 0], .012, .01, 0x8a1c1c, 4); for (const k of [1, -1]) g.stick([4.2, .22, 0], [4.32, .23, k * .05], .009, .003, 0x8a1c1c, 4); return { parts: [{ name: "mesh", geo: g.build(), at: [0, 0, 0] }], bones, scale: 1.18 };
+}
+/** What someone looks like in the grip of the snake: two loops of it around them. */
+function coil(): Model { const g = new Geo(), k: number[][] = []; for (let i = 0; i <= 16; i++) { const a = i / 16 * 13.2, r = i === 0 || i === 16 ? .1 : .2; k.push([Math.cos(a) * .52, .2 + i / 16 * .85, Math.sin(a) * .52, r, r]); } g.loft(k, (t, a) => C(a > 2 ? 0xd2bc88 : Math.sin(t * 60) > .1 && a < 1.3 ? 0x1e150c : 0x7c6438).multiplyScalar(.75 + noise(t * 50, a * 5) * .45), { n: 9, s: 4, bump: .01 }); return one(g); }
+/** Dire wolf: heavier than a wolf today, with a big head and thick winter fur. */
+function direwolf(band = 0): Model {
+  return dino({ spine: [[-1.5, .42, 0, .03, .03], [-1.38, .52, 0, .14, .14], [-1.15, .76, 0, .17, .17], [-.88, 1.0, 0, .13, .14], [-.62, 1.06, 0, .24, .27], [-.2, 1.04, 0, .27, .3], [.22, 1.02, 0, .32, .39], [.5, 1.12, 0, .31, .38], [.76, 1.27, 0, .25, .28], [.98, 1.37, 0, .21, .2], [1.16, 1.35, 0, .16, .16], [1.3, 1.29, 0, .09, .1], [1.5, 1.26, 0, .07, .075], [1.58, 1.25, 0, .035, .04]], cut: [-1.2, -.82, .1, .62, .9], hide: [0x8a7c6a, 0x241f1c, 0xd8ccb4], hind: [-.55, .98, .17, .125], front: [.38, .95, .18, .13], feather: 760, strap: .6, n: 12, scale: 1.12,
+    mark: (q, a) => a < .75 ? .85 : a < 1.2 ? .4 : 0, more: (g, skin, on) => { on(3); eyes(g, 1.2, 1.4, .115, .024, 0xe0a83a, 0x2c2824); lips(g, [1.24, 1.225, .085], [1.55, 1.21, .04], .01); g.blob(1.59, 1.275, 0, .035, .03, .04, 0x0c0908, 6);
+      for (const k of [1, -1]) { g.loft([[.98, 1.48, k * .12, .07, .035], [.96, 1.6, k * .14, .05, .025], [.95, 1.7, k * .15, .008, .008]], 0x4a443c, { up: [1, 0, 0], n: 7, s: 2, bump: 0 }); } void skin; } }, band);
+}
+/** A small field: dug rows, and grain that grows taller as it gets ready. */
+function farm(): Model {
+  const g = new Geo(), crop = new Geo(); g.born = v => .05 + (v.z + 1.9) / 3.8 * .85; crop.born = 0; for (let j = 0; j < 7; j++) { const z = -1.5 + j * .5, k: number[][] = [], half = Math.sqrt(1.95 ** 2 - z * z) * .98; for (let i = 0; i <= 6; i++) k.push([-half + half * i / 3, .03 + R() * .03, z, i % 6 ? .19 : .06, i % 6 ? .13 : .04]); g.loft(k, (_t, a, q) => C(a < 1 ? 0x6a4a30 : 0x3e2a1c).multiplyScalar(.65 + noise(q.x * 6, q.z * 9) * .7), { n: 7, s: 3, bump: .03 });
+    for (let x = -half + .15; x < half - .1; x += .125) { const h = rr(.75, 1.05), X = x + rr(-.04, .04), Z = z + rr(-.07, .07), lean = V3(rr(-.16, .16), 1, rr(-.1, .1)).normalize(), top = V3(X, .1, Z).addScaledVector(lean, h * .78); crop.card(V3(X, .08, Z), lean, V3(rr(-.5, .5), .7, .7).normalize(), .05, h * .9, C(0x8a8a3c).multiplyScalar(rr(.75, 1.15))); crop.card(top, lean.clone().add(V3(rr(-.4, .4), 0, 0)).normalize(), V3(0, .6, .8), .13, .34, C(0xdcae4c).multiplyScalar(rr(.8, 1.15))); if (R() < .5) crop.card(V3(X, .1, Z), V3(rr(-1, 1), .9, rr(-.3, .3)).normalize(), V3(0, .8, .6), .09, .42, C(0x6e7c34).multiplyScalar(rr(.8, 1.2))); } }
+  for (let i = 0; i < 13; i++) { const a = i / 13 * 6.283 + rr(-.1, .1), r = 2.02; g.blob(Math.cos(a) * r, .05, Math.sin(a) * r, rr(.12, .2), rr(.08, .13), rr(.12, .18), 0x7c766a, 6); }
+  return { parts: [{ name: "body", geo: g.build(), at: [0, 0, 0] }, { name: "crop", geo: crop.build(), at: [0, 0, 0] }], scale: 1 };
+}
 /** A flying reptile. It has no legs to walk on here: it always flies. */
 function pteranodon(band = 0): Model {
   const g = new Geo(), bones: Bone[] = [["body", -1, [0, 0, 0]], ["neck", 0, [.35, .06, 0]], ["head", 1, [.72, .24, 0]], ["wingL", 0, [.16, .05, -.13]], ["tipL", 3, [.22, .05, -1.35]], ["wingR", 0, [.16, .05, .13]], ["tipR", 5, [.22, .05, 1.35]]], F: ColorFn = (_t, a, q) => C(a < 1.4 ? 0x6e5c48 : 0xd0c0a0).multiplyScalar(.7 + noise(q.x * 12, q.z * 12 + q.y * 9) * .55);
@@ -266,6 +298,6 @@ export function makeModels(): Record<string, Model> {
     raptor: raptor(0x9a7a54, 0x35291f, 0xccb890, 0xa84428, 0xe8a030), foeRaptor: raptor(0x5a5450, 0x1c1816, 0x8c8478, 0x8c1818, 0xb01c1c), wildRaptor: raptor(0x7c7048, 0x2c2a1c, 0xb0a47c, 0x4c6a70), baby: { ...baby, scale: .48 },
     tree0: tree(), tree1: tree(), tree2: treefern(), tree3: treefern(), berry: berry(), rock0: rock(1.05), rock1: rock(1.15), fern: fern(),
     fire: campfire(), hut: hut(0xc87828), foeHut: hut(0x9c1e1e), pen: pen(0xc87828), nest: nest(), egg: egg(),
-  }); for (const [name, make] of Object.entries({ trike: triceratops, galli: gallimimus, para: parasaurolophus, anky: ankylosaurus, theri: therizinosaurus, ptera: pteranodon, rex: tyrannosaurus })) { add(name, () => make()); add(name + "Tame", () => make(0xf08a2c)); add(name + "Foe", () => make(0xb01c1c)); }
-  add("wall", wall); add("gate", () => gate(0xc87828)); add("foeGate", () => gate(0x9c1e1e)); return lazy;
+  }); for (const [name, make] of Object.entries({ trike: triceratops, galli: gallimimus, para: parasaurolophus, anky: ankylosaurus, theri: therizinosaurus, ptera: pteranodon, rex: tyrannosaurus, boa: titanoboa, wolf: direwolf })) { add(name, () => make()); add(name + "Tame", () => make(0xf08a2c)); add(name + "Foe", () => make(0xb01c1c)); }
+  add("coil", coil); add("farm", farm); add("wall", wall); add("gate", () => gate(0xc87828)); add("foeGate", () => gate(0x9c1e1e)); return lazy;
 }

@@ -1,12 +1,19 @@
 // Painted figures for the buttons. Each one is a real game model, redrawn in cave paint.
 import * as THREE from "three";
 import type { View } from "./view.ts";
+import { poseSnake, still } from "./rig.ts";
 
 type Item = { model: string; x?: number; z?: number; turn?: number; size?: number; lie?: boolean; pose?: Record<string, number> };
 type Icon = { of: Item[]; w: number; h: number; tall: number; natural?: boolean; mid?: number; draw?: (g: CanvasRenderingContext2D) => void };
 const PAINT = [0x2a100a, 0x4e1c10, 0x7a2d15, 0x9a3f1c, 0xb85a2c, 0xe0a468];
 const dots = (color: string, ...p: number[][]) => (g: CanvasRenderingContext2D) => { g.fillStyle = color; for (const [x, y, w, h] of p) g.fillRect(x!, y!, w!, h!); };
 const LIST: Record<string, Icon> = {
+  sun: { w: 16, h: 14, tall: 1, of: [], draw: g => { dots("#140b08", [4, 3, 8, 8], [5, 2, 6, 10], [7, 0, 2, 14], [1, 6, 14, 2])(g); dots("#ffc850", [5, 4, 6, 6], [6, 3, 4, 8], [7, 0, 2, 1], [7, 13, 2, 1], [1, 6, 1, 2], [14, 6, 1, 2], [2, 2, 2, 1], [12, 2, 2, 1], [2, 11, 2, 1], [12, 11, 2, 1])(g); dots("#fff0b0", [6, 4, 3, 3])(g); } },
+  moon: { w: 16, h: 14, tall: 1, of: [], draw: g => { dots("#140b08", [4, 1, 8, 12], [3, 2, 10, 10])(g); dots("#e8e4d0", [5, 2, 4, 10], [4, 3, 3, 8], [7, 10, 5, 2])(g); } },
+  rain: { w: 16, h: 14, tall: 1, of: [], draw: g => { dots("#140b08", [1, 3, 14, 6], [4, 1, 8, 8])(g); dots("#a8b8c4", [2, 4, 12, 4], [5, 2, 6, 3])(g); dots("#d4dee6", [5, 2, 4, 2], [3, 4, 3, 1])(g); dots("#78b4dc", [3, 10, 1, 3], [7, 10, 1, 4], [11, 10, 1, 3])(g); } },
+  snow: { w: 16, h: 14, tall: 1, of: [], draw: g => { dots("#140b08", [1, 3, 14, 6], [4, 1, 8, 8])(g); dots("#a8b8c4", [2, 4, 12, 4], [5, 2, 6, 3])(g); dots("#d4dee6", [5, 2, 4, 2], [3, 4, 3, 1])(g); dots("#ffffff", [3, 10, 2, 2], [7, 12, 2, 2], [11, 10, 2, 2])(g); } },
+  farm: { w: 40, h: 30, tall: 3.7, mid: .5, of: [{ model: "farm" }] }, field: { w: 26, h: 20, tall: 3.6, mid: .5, natural: true, of: [{ model: "farm" }] },
+  boa: { w: 26, h: 20, tall: 4.2, mid: .5, natural: true, of: [{ model: "boa", turn: -.5, x: .1 }] }, wolf: { w: 26, h: 20, tall: 2.6, natural: true, of: [{ model: "wolf", turn: -.4 }] },
   child: { w: 40, h: 30, tall: 2.5, of: [{ model: "girl", x: -.75, turn: -.6, size: .72, pose: { armR: .9, armL: -.4, legL: .3, legR: -.3 } }, { model: "boy", x: .75, turn: -2.4, size: .78, pose: { armR: 1.1, armL: -.5, legL: -.35, legR: .35 } }] },
   lay: { w: 40, h: 30, tall: 1.05, of: [{ model: "egg", x: -.42, z: -.1, size: .85 }, { model: "egg", x: .38, size: 1.05 }] },
   hut: { w: 40, h: 30, tall: 3.9, of: [{ model: "hut" }] }, pen: { w: 40, h: 30, tall: 3.2, of: [{ model: "pen" }, { model: "baby", z: .2, turn: .3, x: -.1 }] },
@@ -30,7 +37,7 @@ export function paintIcons(view: View) {
   const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(), sun = new THREE.DirectionalLight(0xfff0dc, 3.6), gl = view.gl; sun.position.set(-5, 8, 7); scene.add(sun, new THREE.HemisphereLight(0xd6dce0, 0x6a6046, 1.7));
   for (const [name, ic] of Object.entries(LIST)) {
     const { w, h } = ic, S = 3, rt = new THREE.WebGLRenderTarget(w * S, h * S), px = new Uint8Array(w * h * S * S * 4), group = new THREE.Group(); rt.texture.colorSpace = THREE.SRGBColorSpace;
-    for (const o of ic.of) { const m = view.make(o.model); m.root.position.set(o.x ?? 0, 0, o.z ?? 0); m.root.rotation.y = o.turn ?? 0; m.root.scale.multiplyScalar(o.size ?? 1); if (o.lie) { m.root.rotation.set(0, 0, Math.PI / 2); m.root.position.y = .3; } for (const [k, v] of Object.entries(o.pose ?? {})) if (m.parts[k]) m.parts[k]!.rotation.z = v; group.add(m.root); }
+    for (const o of ic.of) { const m = view.make(o.model); m.root.position.set(o.x ?? 0, 0, o.z ?? 0); m.root.rotation.y = o.turn ?? 0; m.root.scale.multiplyScalar(o.size ?? 1); if (o.lie) { m.root.rotation.set(0, 0, Math.PI / 2); m.root.position.y = .3; } for (const [k, v] of Object.entries(o.pose ?? {})) if (m.parts[k]) m.parts[k]!.rotation.z = v; if (o.model === "boa") poseSnake(m.parts, still(1)); group.add(m.root); }
     scene.add(group); const H = ic.tall / 2, W = H * w / h; Object.assign(cam, { left: -W, right: W, top: H, bottom: -H, near: .1, far: 50 }); cam.updateProjectionMatrix(); const mid = ic.mid ?? H * .92; cam.position.set(0, mid + 6, 20); cam.lookAt(0, mid, 0);
     gl.setRenderTarget(rt); gl.setClearColor(0, 0); gl.clear(); gl.render(scene, cam); gl.readRenderTargetPixels(rt, 0, 0, w * S, h * S, px); gl.setRenderTarget(null); scene.remove(group); rt.dispose();
     // shrink to real pixels, then swap the colors for pigment
