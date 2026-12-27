@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#140e0c">
+<title>Bonefire (prototype)</title>
+<link rel="icon" href="./art/icon.png">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<main>
+  <canvas id="world" aria-label="Bonefire game world"></canvas>
+  <canvas id="over" aria-hidden="true"></canvas>
+  <section id="top" aria-label="Your camp" hidden>
+    <span class="res food">Food <b id="food">0</b></span><span class="res wood">Wood <b id="wood">0</b></span><span class="res stone">Stone <b id="stone">0</b></span><span class="res">Tribe <b id="pop">0/0</b></span>
+    <button id="menuBtn">Menu</button>
+  </section>
+  <button id="goal" hidden></button>
+  <div id="log" role="status" aria-live="polite"></div>
+  <canvas id="map" width="144" height="144" aria-label="Small map. Click to look there." hidden></canvas>
+  <section id="bar" aria-label="Actions" hidden><p id="who"></p><div id="acts"></div></section>
+  <dialog id="menu"></dialog>
+</main>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

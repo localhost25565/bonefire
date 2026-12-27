@@ -1,0 +1,124 @@
+// PROTOTYPE: built to answer one question, "Is it fun to steal eggs, tame raptors and raid?"
+import { Sim, SIZE, TICK, PLAYER, ENEMY, WILD, isUnit, isBuilding, type Ent, type Kind } from "./sim.ts";
+import { COST, K } from "./constants.ts";
+import { View } from "./view.ts";
+import logo from "../art/logo-clear.png";
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const world = $<HTMLCanvasElement>("world"), menu = $<HTMLDialogElement>("menu"), map = $<HTMLCanvasElement>("map");
+const wanted = Number(new URLSearchParams(location.search).get("seed")); let seed = wanted > 0 ? Math.floor(wanted) : 1 + (Math.random() * 99999 | 0);
+let sim = new Sim(seed); const view = new View(world, $<HTMLCanvasElement>("over"), sim);
+export const game = { get sim() { return sim; }, view, speed: 1, paused: true, started: false, restart, say, fps: 0, peace: false };
+let placing: "hut" | "pen" | undefined, touch = matchMedia("(pointer: coarse)").matches, boxMode = false;
+
+function say(text: string, bad = false) { const p = document.createElement("p"); p.textContent = text; if (bad) p.className = "bad"; const log = $("log"); for (const o of [...log.children]) if (o.textContent === text) o.remove(); log.append(p); while (log.children.length > 3) log.firstChild!.remove(); setTimeout(() => p.remove(), 4200); }
+const sel = () => [...view.selected].map(i => sim.get(i)).filter((e): e is Ent => !!e);
+const mine = (k?: Kind) => sim.list(e => e.team === PLAYER && isUnit(e) && e.kind !== "baby" && (!k || e.kind === k));
+function select(list: Ent[], add = false) { if (!add) view.selected.clear(); for (const e of list) view.selected.add(e.id); bar(true); }
+function look(e: { x: number; z: number }) { view.cx = e.x; view.cz = e.z; }
+
+// ---- giving orders
+function command(px: number, py: number) {
+  const ids = sel().filter(e => e.team === PLAYER && isUnit(e)).map(e => e.id); if (!ids.length) return;
+  const t = view.pick(px, py, touch ? 6 : 0), g = view.ground(px, py); let why = "";
+  if (t && !ids.includes(t.id)) why = sim.cmd(PLAYER, { t: "act", ids, target: t.id }); else { if (sim.free(g.x, g.z)) sim.cmd(PLAYER, { t: "move", ids, ...g }); else why = "Nobody can walk there"; }
+  if (why) say(why, true); view.mark = { x: t?.x ?? g.x, z: t?.z ?? g.z, t: 0, bad: !!why };
+}
+function place(px: number, py: number) { const g = view.ground(px, py), x = Math.round(g.x * 2) / 2, z = Math.round(g.z * 2) / 2, ids = sel().filter(e => e.kind === "gatherer").map(e => e.id), why = sim.cmd(PLAYER, { t: "build", kind: placing!, ids, x, z }); if (why) say(why, true); else stopPlacing(); }
+function stopPlacing() { placing = undefined; view.setGhost(); bar(true); }
+function startPlacing(k: "hut" | "pen") {
+  if (placing === k) return stopPlacing(); const no = (["food", "wood", "stone"] as const).find(r => sim.res[0]![r] < COST[k]![r]); if (no) return say(`Not enough ${no}`, true);
+  if (!sel().some(e => e.kind === "gatherer")) { const g = mine("gatherer").sort((a, b) => +(a.order !== "idle") - +(b.order !== "idle"))[0]; if (!g) return say("You need a gatherer to build", true); select([g]); } placing = k; view.setGhost(k); say(touch ? "Tap the ground to build" : "Click the ground to build. Esc to cancel"); bar(true);
+}
+const train = (kind: "gatherer" | "hunter") => { const why = sim.cmd(PLAYER, { t: "train", kind }); if (why) say(why, true); bar(true); };
+
+// ---- mouse and touch
+const pos = (e: PointerEvent | WheelEvent) => { const r = world.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * view.W, y: (e.clientY - r.top) / r.height * view.H }; };
+const fingers = new Map<number, { x: number; y: number; sx: number; sy: number }>(); let drag: { x: number; y: number; far: boolean; pan: boolean } | undefined, last = { t: 0, id: 0 }, mouse = { x: 0, y: 0, on: false };
+const pan = (dx: number, dy: number) => { view.cx -= dx / view.zoom; view.cz -= dy / view.zoom / Math.sin(.77); };
+world.addEventListener("contextmenu", e => e.preventDefault());
+world.addEventListener("pointerdown", e => {
+  if (!game.started || menu.open) return; touch = e.pointerType !== "mouse"; const p = pos(e); world.setPointerCapture(e.pointerId); fingers.set(e.pointerId, { ...p, sx: p.x, sy: p.y }); if (fingers.size > 1) { drag = undefined; view.box = undefined; return; }
+  if (e.button === 2) { if (placing) stopPlacing(); else command(p.x, p.y); return; } drag = { ...p, far: false, pan: e.button === 1 || (touch && !boxMode) };
+});
+world.addEventListener("pointermove", e => {
+  const p = pos(e), f = fingers.get(e.pointerId); mouse = { ...p, on: e.pointerType === "mouse" };
+  if (f && fingers.size === 2) { const o = [...fingers.values()].find(q => q !== f)!, d0 = Math.hypot(f.x - o.x, f.y - o.y), d1 = Math.hypot(p.x - o.x, p.y - o.y); if (d0 > 10) view.zoom = Math.max(12, Math.min(36, view.zoom * d1 / d0)); pan((p.x - f.x) / 2, (p.y - f.y) / 2); f.x = p.x; f.y = p.y; return; }
+  if (placing) moveGhost(p); if (!f || !drag) return; if (Math.hypot(p.x - f.sx, p.y - f.sy) > (touch ? 8 : 4)) drag.far = true; if (drag.far) { if (drag.pan) pan(p.x - f.x, p.y - f.y); else if (!placing) view.box = { x: drag.x, y: drag.y, X: p.x, Y: p.y }; } f.x = p.x; f.y = p.y;
+});
+const up = (e: PointerEvent) => {
+  const many = fingers.size > 1; fingers.delete(e.pointerId); const d = drag, b = view.box; drag = undefined; view.box = undefined; if (!d || many || e.type === "pointercancel") return; const p = pos(e);
+  if (b) { const x0 = Math.min(b.x, b.X), x1 = Math.max(b.x, b.X), y0 = Math.min(b.y, b.Y), y1 = Math.max(b.y, b.Y); let u = mine().filter(q => { const s = view.screen(q.x, .8, q.z); return s.x > x0 && s.x < x1 && s.y > y0 && s.y < y1; }); if (u.some(q => q.kind !== "gatherer") && !e.shiftKey) u = u.filter(q => q.kind !== "gatherer"); if (boxMode) { boxMode = false; } select(u, e.shiftKey); return; }
+  if (d.far) return; if (placing) return place(p.x, p.y); const t = view.pick(p.x, p.y, touch ? 6 : 0), own = t && t.team === PLAYER && t.kind !== "baby" ? t : undefined;
+  if (own && isUnit(own)) { const now = performance.now(); if (last.id === own.id && now - last.t < 350) select(mine(own.kind).filter(q => { const s = view.screen(q.x, .8, q.z); return s.x > 0 && s.y > 0 && s.x < view.W && s.y < view.H; })); else if (e.shiftKey && view.selected.has(own.id)) { view.selected.delete(own.id); bar(true); } else select([own], e.shiftKey); last = { t: now, id: own.id }; return; }
+  if (touch && sel().some(isUnit) && !(own && own.kind === "fire" && !sel().some(q => q.carry || q.hasEgg))) return command(p.x, p.y); select(own ? [own] : []);
+};
+world.addEventListener("pointerup", up); world.addEventListener("pointercancel", up);
+world.addEventListener("wheel", e => { e.preventDefault(); if (!menu.open) view.zoom = Math.max(12, Math.min(36, view.zoom * (e.deltaY > 0 ? .9 : 1.11))); }, { passive: false });
+function moveGhost(p: { x: number; y: number }) { if (!view.ghost || !placing) return; const g = view.ground(p.x, p.y); view.ghost.mesh.position.set(Math.round(g.x * 2) / 2, 0, Math.round(g.z * 2) / 2); view.ghost.ok = sim.canBuild(placing, view.ghost.mesh.position.x, view.ghost.mesh.position.z); }
+const keys = new Set<string>();
+window.addEventListener("keydown", e => {
+  if (e.key === "Escape") { if (menu.open) return; e.preventDefault(); if (placing) stopPlacing(); else if (view.selected.size) select([]); else if (game.started) pause(); return; } if (menu.open || !game.started || e.ctrlKey || e.metaKey || (e.target instanceof HTMLInputElement)) return; const k = e.key.toLowerCase(); keys.add(k);
+  if (e.repeat) return; if (k === "g") train("gatherer"); if (k === "h") train("hunter"); if (k === "b") startPlacing("hut"); if (k === "p") startPlacing("pen"); if (k === "f") fighters(); if (k === "i") idle(); if (k === " " && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); look(sim.fire(PLAYER) ?? { x: 14, z: 58 }); }
+});
+window.addEventListener("keyup", e => keys.delete(e.key.toLowerCase())); addEventListener("blur", () => keys.clear()); addEventListener("resize", () => view.resize());
+document.addEventListener("visibilitychange", () => { if (document.hidden && game.started && !menu.open) pause(); });
+const fighters = () => { const u = mine().filter(e => e.kind !== "gatherer"); if (u.length) select(u); else say("You have no fighters yet"); };
+const idle = () => { const u = mine("gatherer").filter(e => e.order === "idle"); if (u.length) { select(u); look(u[0]!); } else say("Every gatherer is busy"); };
+
+// ---- buttons. They stay in the same place, so your hand learns them.
+let shown = "";
+const cost = (k: string) => { const c = COST[k]!; return [c.food && `${c.food} food`, c.wood && `${c.wood} wood`, c.stone && `${c.stone} stone`].filter(Boolean).join(", "); };
+function bar(force = false) {
+  const u = sel(), r = sim.res[0]!, q = sim.fire(PLAYER)?.queue ?? [], n = (k: string) => q.filter(x => x === k).length, can = (k: string) => (["food", "wood", "stone"] as const).every(x => r[x] >= COST[k]![x]);
+  const names: Record<string, [string, string]> = { gatherer: ["gatherer", "gatherers"], hunter: ["hunter", "hunters"], raptor: ["raptor", "raptors"], fire: ["fire", "fires"], hut: ["hut", "huts"], pen: ["pen", "pens"] }, count = Object.keys(names).map(k => [u.filter(e => e.kind === k).length, names[k]!] as const).filter(x => x[0]).map(([c, w]) => `${c} ${w[c > 1 ? 1 : 0]}`).join(", ");
+  const key = [count, n("gatherer"), n("hunter"), can("gatherer"), can("hunter"), can("hut"), can("pen"), placing, boxMode, touch].join("|"); if (key === shown && !force) return; shown = key; $("who").textContent = count ? `Selected: ${count}` : touch ? "Tap someone to select them" : "Click or drag to select";
+  const list: [string, string, () => void, boolean, boolean?][] = [["Gatherer" + (n("gatherer") ? ` +${n("gatherer")}` : ""), cost("gatherer"), () => train("gatherer"), can("gatherer")], ["Hunter" + (n("hunter") ? ` +${n("hunter")}` : ""), cost("hunter"), () => train("hunter"), can("hunter")], [placing === "hut" ? "Cancel hut" : "Hut", cost("hut"), () => startPlacing("hut"), can("hut") || placing === "hut", placing === "hut"], [placing === "pen" ? "Cancel pen" : "Pen", cost("pen"), () => startPlacing("pen"), can("pen") || placing === "pen", placing === "pen"], ["Fighters", "Select all", fighters, true], ["Idle", "Select gatherers", idle, true]];
+  if (touch) list.push([boxMode ? "Now drag" : "Box", "Select a group", () => { boxMode = !boxMode; bar(true); }, true, boxMode]); const acts = $("acts"), focus = [...acts.children].indexOf(document.activeElement as Element);
+  acts.replaceChildren(...list.map(([a, b, f, ok, on]) => { const t = document.createElement("button"), s = document.createElement("small"); t.append(a, s); s.textContent = b; t.onclick = f; if (!ok) t.style.color = "#b39d80"; if (on !== undefined) t.setAttribute("aria-pressed", String(on)); return t; })); if (focus >= 0) (acts.children[focus] as HTMLElement | undefined)?.focus();
+}
+
+// ---- one goal at a time
+function goal(): { text: string; at?: Ent } {
+  const l = (f: (e: Ent) => boolean) => sim.list(f), f = sim.fire(PLAYER), near = (a: Ent[]) => a.sort((p, q) => Math.hypot(p.x - f!.x, p.z - f!.z) - Math.hypot(q.x - f!.x, q.z - f!.z))[0], baby = l(e => e.kind === "baby" && e.team === WILD)[0], pen = l(e => e.team === PLAYER && e.kind === "pen")[0], raid = l(e => e.team === ENEMY && isUnit(e) && !!f && Math.hypot(e.x - f.x, e.z - f.z) < 15)[0], act = touch ? "tap" : "right-click";
+  if (!f) return { text: "" }; if (raid) return { text: "Raiders at your camp! Defend the fire", at: raid }; const thief = l(e => e.team === ENEMY && e.hasEgg)[0]; if (thief) return { text: "Catch the egg thief", at: thief };
+  if (baby && pen && pen.progress >= 1) return { text: `Tame the wild baby: select a gatherer and ${act} the baby (${K.tameFood} food)`, at: baby };
+  if (!mine("gatherer").some(e => e.order === "gather" || e.order === "return") && !sim.stats.stolen) return { text: `Select your gatherers, then ${act} berries, trees or rocks`, at: near(l(e => e.kind === "berry")) }; if (!pen) return { text: `Build a pen for dinosaurs (${cost("pen")})`, at: near(l(e => e.kind === "rock")) }; if (pen.progress < 1) return { text: "Your gatherer is building the pen", at: pen };
+  if (f.eggs.length) return { text: `Egg hatches in ${Math.ceil(Math.min(...f.eggs))} seconds. Keep the fire safe`, at: f }; const nest = near(l(e => e.kind === "nest" && e.eggs.length > 0)); if (sim.stats.tamed < 2 && nest) return { text: `Steal an egg: send hunters at the guard, then ${act} the nest`, at: nest }; return { text: "Raid the other tribe and put out their fire", at: sim.fire(ENEMY) };
+}
+let goalAt: Ent | undefined; $("goal").onclick = () => { if (goalAt) look(goalAt); };
+
+// ---- small map
+const base = document.createElement("canvas"); base.width = base.height = SIZE;
+function mapBase() { const g = base.getContext("2d")!; for (let j = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++) { g.fillStyle = sim.grid[j * SIZE + i] === 1 ? "#2f6670" : "#5a6a3c"; g.fillRect(i, j, 1, 1); } }
+function drawMap() {
+  const g = map.getContext("2d")!; g.imageSmoothingEnabled = false; g.drawImage(base, 0, 0, 144, 144); const dot = (e: Ent, c: string, s: number) => { g.fillStyle = "#140e0c"; g.fillRect(e.x * 2 - s / 2 - 1, e.z * 2 - s / 2 - 1, s + 2, s + 2); g.fillStyle = c; g.fillRect(e.x * 2 - s / 2, e.z * 2 - s / 2, s, s); };
+  for (const e of sim.ents.values()) { if (e.kind === "tree") { g.fillStyle = "#33452a"; g.fillRect(e.x * 2 - 1, e.z * 2 - 1, 3, 3); } else if (e.kind === "rock") { g.fillStyle = "#a8a498"; g.fillRect(e.x * 2 - 1, e.z * 2 - 1, 3, 3); } else if (e.kind === "berry") { g.fillStyle = "#d8483f"; g.fillRect(e.x * 2 - 1, e.z * 2 - 1, 3, 3); } }
+  for (const e of sim.ents.values()) if (e.kind === "nest" && e.eggs.length) dot(e, "#f4e6bc", 4); else if (isBuilding(e)) dot(e, e.team ? "#d8291a" : "#f0a030", e.kind === "fire" ? 8 : 5); else if (isUnit(e) && (e.team !== WILD || e.kind === "baby")) dot(e, e.kind === "baby" ? "#ff9cae" : e.team ? "#ff5038" : "#ffe9a8", 2); if (goalAt && !view.calm && performance.now() % 900 < 450) { g.strokeStyle = "#fff"; g.lineWidth = 2; g.strokeRect(goalAt.x * 2 - 7, goalAt.z * 2 - 7, 14, 14); }
+  const w = view.W / view.zoom * 2, h = view.H / view.zoom / Math.sin(.77) * 2; g.strokeStyle = "#ffe9a8"; g.lineWidth = 1; g.strokeRect(view.cx * 2 - w / 2 + .5, view.cz * 2 - h / 2 + .5, w, h);
+}
+const toMap = (e: PointerEvent) => { const r = map.getBoundingClientRect(); view.cx = (e.clientX - r.left) / r.width * SIZE; view.cz = (e.clientY - r.top) / r.height * SIZE; }; map.addEventListener("pointerdown", e => { map.setPointerCapture(e.pointerId); toMap(e); }); map.addEventListener("pointermove", e => { if (e.buttons) toMap(e); });
+
+// ---- menus
+function open(html: string, buttons: [string, () => void, boolean?][]) { menu.innerHTML = html + `<div class="card"><div class="row"></div></div>`; const body = menu.querySelector("[data-body]"), card = menu.querySelector(".card")!; if (body) card.prepend(body); for (const [t, f, m] of buttons) { const b = document.createElement("button"); b.textContent = t; if (m) { b.className = "main"; b.autofocus = true; } b.onclick = f; card.querySelector(".row")!.append(b); } game.paused = true; if (!menu.open) menu.showModal(); }
+const close = () => { menu.close(); (document.activeElement as HTMLElement | null)?.blur(); game.paused = false; }; menu.addEventListener("cancel", e => { e.preventDefault(); if (game.started && !sim.over) close(); });
+const help = () => touch ? "<ul><li>Tap a person to select them, then tap a place or thing.</li><li>Drag to look around. Pinch to zoom.</li><li>Use Box to select a group.</li></ul>" : "<ul><li>Click or drag a box to select. Right-click to give an order.</li><li>Look around with WASD, the arrow keys or the small map. Scroll to zoom.</li><li>Space jumps to your fire. Esc pauses.</li></ul>";
+function title() { open(`<img src="${logo}" alt="Bonefire"><div data-body><p>Gather, steal eggs from wild nests, tame raptors, and put out the other tribe's fire. If your own fire goes out, you lose.</p>${help()}</div>`, [["Play", start, true]]); }
+function start() { game.started = true; for (const id of ["top", "goal", "map", "bar"]) $(id).hidden = false; close(); select(mine("gatherer")); mapBase(); }
+function pause() { open(`<div data-body><h2>Paused</h2>${help()}<p>World number: ${sim.seed}</p></div>`, [["Keep playing", close, true], ["Same world again", () => restart(sim.seed)], ["New world", () => restart()]]); }
+function restart(s = 1 + (Math.random() * 99999 | 0)) { seed = s; sim = new Sim(seed); stopPlacing(); view.reset(sim); start(); }
+function end() { const s = sim.stats, m = Math.floor(sim.t / 60), won = sim.over === "win"; open(`<div data-body><h2>${won ? "Their fire is out. You won!" : "Your fire went out"}</h2><p>You played for ${m} minute${m === 1 ? "" : "s"}, brought home ${s.stolen} egg${s.stolen === 1 ? "" : "s"} and tamed ${s.tamed} raptor${s.tamed === 1 ? "" : "s"}.${won ? "" : " Try keeping a few hunters near the fire."}</p></div>`, [["New world", () => restart(), true], ["Same world again", () => restart(sim.seed)]]); }
+$("menuBtn").onclick = pause;
+
+// ---- the loop
+let prev = performance.now(), left = 0, slow = 0, ended = false;
+function frame(now: number) {
+  requestAnimationFrame(frame); const real = Math.min(.1, (now - prev) / 1000), dt = game.paused ? 0 : real * game.speed; game.fps += (1 / Math.max(.001, (now - prev) / 1000) - game.fps) * .05; prev = now;
+  if (game.started && !menu.open) { const v = 16 * real, x = +(keys.has("d") || keys.has("arrowright")) - +(keys.has("a") || keys.has("arrowleft")), z = +(keys.has("s") || keys.has("arrowdown")) - +(keys.has("w") || keys.has("arrowup")); view.cx += x * v; view.cz += z * v; if (mouse.on) view.hover = view.pick(mouse.x, mouse.y)?.id ?? 0; }
+  left = Math.min(left + dt, .5); while (left >= TICK) { left -= TICK; view.before(); if (game.peace) sim.nextRaid = 99; sim.step(); view.effects(); for (const e of sim.events) { if (e.text) say(e.text, e.t === "raid" || e.text.startsWith("They")); if (e.t === "hatch" && e.team === PLAYER) say("A wild baby hatched. Tame it before it runs away!"); if (e.t === "tame" && e.team === PLAYER) say("Tamed! It will grow up near your pen"); if (e.t === "grow" && e.team === PLAYER) say("Your raptor is ready to fight"); } sim.events = []; }
+  for (const id of view.selected) if (!sim.get(id)) view.selected.delete(id); view.draw(left / TICK, dt || .0001);
+  if (now - slow > 200) { slow = now; const r = sim.res[0]!; for (const k of ["food", "wood", "stone"] as const) $(k).textContent = String(Math.floor(r[k])); $("pop").textContent = `${sim.pop(PLAYER)}/${sim.cap(PLAYER)}`; if (game.started) { const g = goal(); goalAt = g.at; if ($("goal").textContent !== g.text) $("goal").textContent = g.text; drawMap(); bar(); } }
+  if (sim.over && !ended) { ended = true; setTimeout(end, 900); } if (!sim.over) ended = false;
+}
+const dev = process.env.NODE_ENV !== "production"; if (!dev || !new URLSearchParams(location.search).has("assets")) { title(); requestAnimationFrame(frame); }
+if (process.env.NODE_ENV !== "production") import("./debug/debug.ts").then(m => m.default(game));
