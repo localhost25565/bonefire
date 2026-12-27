@@ -37,7 +37,7 @@ export type Command =
   | { t: "family" | "breed"; ids: number[] }
   | { t: "plant"; seed: Seed; ids: number[]; x: number; z: number }
   | { t: "remove"; ids: number[] }
-  | { t: "build"; kind: Building; ids: number[]; x: number; z: number; x2?: number; z2?: number; turn?: boolean };
+  | { t: "build"; kind: Building; ids: number[]; x: number; z: number; x2?: number; z2?: number; turn?: boolean; /** Wall pieces that were planned one by one. */ spots?: [number, number][] };
 
 export const isUnit = (e: Ent) => e.kind === "gatherer" || e.kind === "hunter" || e.kind === "dino" || e.kind === "baby" || e.kind === "child";
 export const grown = (e: Ent) => isUnit(e) && e.kind !== "baby" && e.kind !== "child";
@@ -49,7 +49,7 @@ export const swims = (e: Ent) => (e.kind === "dino" || e.kind === "baby") && !!D
 export const gives = (e: Ent, k?: Res) => e.kind === "gatherer" || (e.kind === "dino" && !!k && DINO[e.species].gives === k);
 export const radius = (e: Ent) => e.kind === "dino" ? DINO[e.species].r * e.genes.size : RADIUS[e.kind];
 /** The tiles a wall crosses, from one point to another. */
-export function line(x: number, z: number, x2 = x, z2 = z): [number, number][] { const a = Math.floor(x), b = Math.floor(z), n = Math.min(40, Math.max(Math.abs(Math.floor(x2) - a), Math.abs(Math.floor(z2) - b))), o: [number, number][] = []; for (let i = 0; i <= n; i++) o.push([Math.round(a + (Math.floor(x2) - a) * (n ? i / n : 0)) + .5, Math.round(b + (Math.floor(z2) - b) * (n ? i / n : 0)) + .5]); return o; }
+export function line(x: number, z: number, x2 = x, z2 = z): [number, number][] { const a = Math.floor(x), b = Math.floor(z), n = Math.min(SIZE, Math.max(Math.abs(Math.floor(x2) - a), Math.abs(Math.floor(z2) - b))), o: [number, number][] = []; for (let i = 0; i <= n; i++) o.push([Math.round(a + (Math.floor(x2) - a) * (n ? i / n : 0)) + .5, Math.round(b + (Math.floor(z2) - b) * (n ? i / n : 0)) + .5]); return o; }
 export const gateTiles = (x: number, z: number, turn: boolean): [number, number][] => [-1, 0, 1].map(i => turn ? [x, z + i] : [x + i, z]);
 const NAMES = [["Brog", "Tarn", "Oruk", "Dak", "Kesh", "Garo", "Ruk", "Toma", "Varg", "Jorr", "Enok", "Grom", "Haku", "Udo", "Bram", "Orso", "Kano", "Miro"], ["Asha", "Ula", "Neka", "Rua", "Oona", "Tala", "Sura", "Yara", "Mika", "Enna", "Kaya", "Lura", "Zina", "Orla", "Wena", "Isha", "Nuri", "Shani"]] as const;
 export const RADIUS: Record<Kind, number> = { gatherer: .4, hunter: .4, dino: .7, baby: .3, child: .3, tree: .6, berry: .7, rock: .9, fire: 1.1, hut: 1.9, pen: 2.2, wall: .5, gate: .9, farm: 1.8, nest: .9, egg: .3 };
@@ -211,7 +211,7 @@ export class Sim {
     }
     if (c.t === "build") {
       const u = mine(c.ids).filter(e => e.kind === "gatherer"); if (!u.length) return "Select a gatherer first";
-      if (c.kind === "wall") { const put: Ent[] = [], all = line(c.x, c.z, c.x2, c.z2).filter(([x, z]) => this.canBuild("wall", x, z)); if (!all.length) return "There is no room here"; let no = ""; for (const [x, z] of all) { no = this.pay(team, COST.wall!); if (no) break; const b = this.add("wall", team, x, z, { progress: 0 }); b.hp = 10; put.push(b); } if (!put.length) return no; for (const e of u) this.order(e, "build", put.sort((p, q) => dist(p, e) - dist(q, e))[0]!.id); return no; }
+      if (c.kind === "wall") { const put: Ent[] = [], all = (c.spots ?? line(c.x, c.z, c.x2, c.z2)).filter(([x, z]) => this.canBuild("wall", x, z)); if (!all.length) return "There is no room here"; let no = ""; for (const [x, z] of all) { no = this.pay(team, COST.wall!); if (no) break; const b = this.add("wall", team, x, z, { progress: 0 }); b.hp = 10; put.push(b); } if (!put.length) return no; for (const e of u) this.order(e, "build", put.sort((p, q) => dist(p, e) - dist(q, e))[0]!.id); return no; }
       if (!this.canBuild(c.kind, c.x, c.z, c.turn, team)) return "There is no room here";
       const no = this.pay(team, COST[c.kind]!); if (no) return no; if (c.kind === "gate") for (const [x, z] of gateTiles(c.x, c.z, !!c.turn)) for (const w of this.list(e => e.kind === "wall" && e.x === x && e.z === z)) this.remove(w); const b = this.add(c.kind, team, c.x, c.z, { progress: 0, turn: !!c.turn }); b.hp = 20; for (const e of u) this.order(e, "build", b.id); return "";
     }
