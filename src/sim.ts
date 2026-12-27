@@ -28,7 +28,7 @@ const GIVES: Partial<Record<Kind, Res>> = { tree: "wood", berry: "food", rock: "
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Sim {
-  t = 0; ents = new Map<number, Ent>(); events: Event[] = []; over: "" | "win" | "lose" = "";
+  t = 0; ents = new Map<number, Ent>(); events: Event[] = []; over: "" | "win" | "lose" = ""; why: "fire" | "gatherers" = "fire";
   grid = new Uint8Array(SIZE * SIZE); // 0 free, 1 water, 2 blocked
   res: Cost[] = [{ food: 80, wood: 60, stone: 0 }, { food: 200, wood: 150, stone: 60 }];
   seed: number; wave = 0; nextRaid = K.firstRaid; enemyTrain = 20;
@@ -45,7 +45,7 @@ export class Sim {
   list(f: (e: Ent) => boolean) { const o: Ent[] = []; for (const e of this.ents.values()) if (f(e)) o.push(e); return o; }
   fire(team: number) { for (const e of this.ents.values()) if (e.kind === "fire" && e.team === team) return e; }
   pop(team: number) { return this.list(e => e.team === team && isUnit(e)).length + (this.fire(team)?.queue.length ?? 0); }
-  cap(team: number) { return 3 + 5 * this.list(e => e.team === team && e.kind === "hut" && e.progress >= 1).length; }
+  cap(team: number) { return K.perTent * this.list(e => e.team === team && e.kind === "hut" && e.progress >= 1).length; }
   free(x: number, z: number) { const i = x | 0, j = z | 0; return x >= 1 && z >= 1 && x < SIZE - 1 && z < SIZE - 1 && this.grid[j * SIZE + i] === 0; }
 
   add(kind: Kind, team: number, x: number, z: number, more: Partial<Ent> = {}): Ent {
@@ -139,7 +139,7 @@ export class Sim {
         else if (t.kind === "baby" && t.team === WILD) {
           if (!hands) continue;
           if (!this.list(p => p.team === team && p.kind === "pen" && p.progress >= 1).length) { why = "Build a pen first"; continue; }
-          if (this.pop(team) >= this.cap(team)) { why = "Build a hut for more room"; continue; }
+          if (this.pop(team) >= this.cap(team)) { why = "Build a tent for more room"; continue; }
           if (this.res[team]!.food < K.tameFood) { why = `Taming needs ${K.tameFood} food`; continue; } this.order(e, "tame", t.id); return "";
         }
         else if (t.team === team) { if (isBuilding(t) && t.progress < 1 && e.kind === "gatherer") this.order(e, "build", t.id); else if (t.kind === "fire" && (e.carry || e.hasEgg)) this.order(e, "return", t.id); else this.order(e, "move", 0, t.x, t.z + RADIUS[t.kind] + 1); }
@@ -148,7 +148,7 @@ export class Sim {
       return why;
     }
     if (c.t === "train") {
-      const f = this.fire(team); if (!f) return ""; if (f.queue.length >= 5) return "The fire is busy"; if (this.pop(team) >= this.cap(team)) return "Build a hut for more room";
+      const f = this.fire(team); if (!f) return ""; if (f.queue.length >= 5) return "The fire is busy"; if (this.pop(team) >= this.cap(team)) return "Build a tent for more room";
       const no = this.pay(team, COST[c.kind]!); if (no) return no; f.queue.push(c.kind); return "";
     }
     if (c.t === "build") {
@@ -243,8 +243,9 @@ export class Sim {
     t.hp -= d; this.events.push({ t: "hit", x: t.x, z: t.z, team: t.team, kind: t.kind, by: by?.kind });
     if (by && t.hp > 0 && isUnit(t) && t.kind !== "baby" && t.kind !== "gatherer" && (t.order === "idle" || (t.order === "attack" && !isUnit(this.get(t.target) ?? t)))) this.order(t, "attack", by.id, t.x, t.z, true);
     if (t.hp > 0) return; this.events.push({ t: "die", x: t.x, z: t.z, team: t.team, kind: t.kind }); if (t.hasEgg) this.add("egg", WILD, t.x, t.z);
+    if (t.team === PLAYER && t.kind === "gatherer" && !this.list(e => e.team === PLAYER && e.kind === "gatherer" && e.hp > 0).length) { this.over = "lose"; this.why = "gatherers"; } // no gatherers, no tribe
     if (t.kind === "fire") { this.over = t.team === PLAYER ? "lose" : "win"; if (t.team === ENEMY) for (const k of ["food", "wood", "stone"] as const) this.res[0]![k] += this.res[1]![k]; }
-    if (t.kind === "hut" && by && by.team < 2) { this.res[by.team]!.food += 40; this.res[by.team]!.wood += 30; if (by.team === PLAYER) this.events.push({ t: "msg", x: t.x, z: t.z, text: "Hut raided: +40 food, +30 wood" }); }
+    if (t.kind === "hut" && by && by.team < 2) { this.res[by.team]!.food += 40; this.res[by.team]!.wood += 30; if (by.team === PLAYER) this.events.push({ t: "msg", x: t.x, z: t.z, text: "Tent raided: +40 food, +30 wood" }); }
     this.remove(t);
   }
   private wild(e: Ent) {
@@ -263,7 +264,6 @@ export class Sim {
   }
   private building(e: Ent) {
     if (e.kind !== "fire") return;
-    if (e.team === PLAYER && !e.queue.length && !this.list(u => u.team === PLAYER && u.kind === "gatherer").length) { e.queue.push("gatherer"); this.events.push({ t: "msg", x: e.x, z: e.z, text: "No gatherers left. A new one is on the way" }); } // never stuck without one
     if (e.queue.length) { e.work += TICK; if (e.work >= TRAIN_TIME[e.queue[0]!]!) { e.work = 0; const k = e.queue.shift() as Kind, a = this.rand() * 6.28; for (let r = 2.4; r < 7; r += .4) { const x = e.x + Math.cos(a + r * 3) * r, z = e.z + Math.sin(a + r * 3) * r; if (this.free(x, z)) { this.add(k, e.team, x, z); this.events.push({ t: "born", x, z, team: e.team, kind: k }); break; } } } }
     if (e.team !== PLAYER && e.eggs.some(x => x > 1e5)) { /* hoarded eggs stay eggs */ }
     for (let i = e.eggs.length - 1; i >= 0; i--) { e.eggs[i]! -= TICK; if (e.eggs[i]! > 0) continue; e.eggs.splice(i, 1); this.stats.hatched += e.team === PLAYER ? 1 : 0; this.events.push({ t: "hatch", x: e.x + 2, z: e.z + 1, team: e.team }); if (e.team === PLAYER) this.add("baby", WILD, e.x + 2, e.z + 1.4, { home: e.id }); else this.add("raptor", e.team, e.x + 2, e.z + 1.8); }
@@ -271,7 +271,9 @@ export class Sim {
   // ---- the other tribe
   private tribe() {
     const f = this.fire(ENEMY), mine = this.fire(PLAYER); if (!f || !mine) return;
-    this.enemyTrain -= TICK; if (this.enemyTrain <= 0) { this.enemyTrain = K.tribeTrain; if (this.list(e => e.team === ENEMY && e.kind === "hunter").length < Math.min(10, 3 + this.t / K.tribeGrow)) this.add("hunter", ENEMY, f.x, f.z + 2.6); }
+    this.enemyTrain -= TICK; if (this.enemyTrain <= 0) { this.enemyTrain = K.tribeTrain; const hand = this.list(e => e.team === ENEMY && e.kind === "gatherer")[0], tents = this.list(e => e.team === ENEMY && e.kind === "hut");
+      if (!hand) this.add("gatherer", ENEMY, f.x, f.z + 2.6); else if (this.pop(ENEMY) >= this.cap(ENEMY)) { const half = tents.find(e => e.progress < 1); if (half) this.order(hand, "build", half.id); else if (tents.length < 4) find: for (let r = 5; r < 12; r += .7) for (let a = 0; a < 6.3; a += .4) { const x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r; if (this.canBuild("hut", x, z)) { this.order(hand, "build", this.add("hut", ENEMY, x, z, { progress: .01 }).id); break find; } } } // they need tents too
+      else if (this.list(e => e.team === ENEMY && e.kind === "hunter").length < Math.min(10, 3 + this.t / K.tribeGrow)) this.add("hunter", ENEMY, f.x, f.z + 2.6); }
     this.nextRaid -= TICK;
     if (this.nextRaid <= 0) {
       this.nextRaid = K.raidEvery; const h = this.list(e => e.team === ENEMY && (e.kind === "hunter" || e.kind === "raptor") && e.order === "idle").slice(0, 2 + this.wave++); if (!h.length) return;

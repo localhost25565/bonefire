@@ -9,7 +9,7 @@ export const DEFAULTS = {
   hatchTime: 25, tameTime: 3, tameFood: 20, babyStays: 80, growTime: 20,
   firstRaid: 240, raidEvery: 140,
   guardSight: 5.5, guardChase: 15, fireLight: 6.5,
-  tribeTrain: 36, tribeGrow: 85, tribeEgg: 200,
+  perTent: 5, tribeTrain: 36, tribeGrow: 85, tribeEgg: 200,
   dayLength: 300,
 };
 export const K = { ...DEFAULTS };
