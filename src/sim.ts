@@ -31,7 +31,7 @@ export class Sim {
   t = 0; ents = new Map<number, Ent>(); events: Event[] = []; over: "" | "win" | "lose" = "";
   grid = new Uint8Array(SIZE * SIZE); // 0 free, 1 water, 2 blocked
   res: Cost[] = [{ food: 80, wood: 60, stone: 0 }, { food: 200, wood: 150, stone: 60 }];
-  seed: number; wave = 0; nextRaid = K.firstRaid; enemyTrain = 40;
+  seed: number; wave = 0; nextRaid = K.firstRaid; enemyTrain = 20;
   stats = { hatched: 0, tamed: 0, stolen: 0, lostEggs: 0 };
   private next = 1; private rs: number;
 
@@ -45,7 +45,7 @@ export class Sim {
   list(f: (e: Ent) => boolean) { const o: Ent[] = []; for (const e of this.ents.values()) if (f(e)) o.push(e); return o; }
   fire(team: number) { for (const e of this.ents.values()) if (e.kind === "fire" && e.team === team) return e; }
   pop(team: number) { return this.list(e => e.team === team && isUnit(e)).length + (this.fire(team)?.queue.length ?? 0); }
-  cap(team: number) { return 8 + 5 * this.list(e => e.team === team && e.kind === "hut" && e.progress >= 1).length; }
+  cap(team: number) { return 3 + 5 * this.list(e => e.team === team && e.kind === "hut" && e.progress >= 1).length; }
   free(x: number, z: number) { const i = x | 0, j = z | 0; return x >= 1 && z >= 1 && x < SIZE - 1 && z < SIZE - 1 && this.grid[j * SIZE + i] === 0; }
 
   add(kind: Kind, team: number, x: number, z: number, more: Partial<Ent> = {}): Ent {
@@ -71,6 +71,7 @@ export class Sim {
     const bx = 14.5, bz = S - 14.5;
     this.add("fire", PLAYER, bx, bz); this.add("fire", ENEMY, S - bx, S - bz);
     const a0 = r() * 6.28;
+    const tx = Math.cos(a0 + 4.95) * 5.6, tz = Math.sin(a0 + 4.95) * 5.6; this.add("hut", PLAYER, bx + tx, bz + tz); this.add("hut", ENEMY, S - bx - tx, S - bz - tz);
     for (let i = 0; i < 4; i++) both("berry", bx + Math.cos(a0 + i * .28) * 6.5, bz + Math.sin(a0 + i * .28) * 6.5);
     for (let i = 0; i < 3; i++) both("rock", bx + Math.cos(a0 + 2.3 + i * .32) * 8, bz + Math.sin(a0 + 2.3 + i * .32) * 8);
     // nests: a close one with one guard, a far one with two
@@ -90,13 +91,10 @@ export class Sim {
     grove(bx + Math.cos(a0 + 4) * 11, bz + Math.sin(a0 + 4) * 11, 16, 3);
     for (let i = 0; i < 17; i++) { const x = this.rr(3, S - 3), z = this.rr(3, S - 3); if (x - z < 0 && clear(x, z)) grove(x, z, this.rr(6, 15) | 0, 3.2); }
     for (let i = 0; i < 5; i++) { const x = this.rr(4, S - 4), z = this.rr(4, S - 4); if (x - z < -4 && clear(x, z)) { both("berry", x, z); both("berry", x + 1.6, z + .5); } const X = this.rr(4, S - 4), Z = this.rr(4, S - 4); if (X - Z < -4 && clear(X, Z)) both("rock", X, Z); }
-    for (let i = 0; i < 4; i++) this.add("gatherer", PLAYER, bx - 2 + i * 1.3, bz + 2.4);
-    this.add("hunter", PLAYER, bx + 2.6, bz); this.add("hunter", PLAYER, bx + 2.6, bz + 1.4);
-    const ex = S - bx, ez = S - bz;
-    for (const [dx, dz] of [[-4.5, -3], [4, -4]] as const) { for (const e of this.list(e => !isUnit(e) && e.team === WILD && Math.hypot(e.x - ex - dx, e.z - ez - dz) < 3.2)) this.remove(e); this.add("hut", ENEMY, ex + dx, ez + dz); }
-    for (let i = 0; i < 3; i++) this.add("hunter", ENEMY, ex - 2 + i * 1.6, ez + 2.8);
-    this.add("raptor", ENEMY, ex - 3, ez + 1); for (let i = 0; i < 2; i++) this.add("gatherer", ENEMY, ex + 2.4, ez + i * 1.2);
-    this.fire(ENEMY)!.eggs = [1e6, 1e6]; // the tribe hoards two eggs you can take
+    const ex = S - bx, ez = S - bz; // each tribe starts with one gatherer and one hunter
+    this.add("gatherer", PLAYER, bx - 1.2, bz + 2.6, { dir: 1.2 }); this.add("hunter", PLAYER, bx + 1.2, bz + 2.6, { dir: 1.9 });
+    this.add("gatherer", ENEMY, ex - 1.2, ez + 2.6); this.add("hunter", ENEMY, ex + 1.2, ez + 2.6);
+    this.fire(ENEMY)!.eggs = [K.tribeEgg, 1e6, 1e6]; // the tribe hatches one egg and hoards two you can take
   }
   private fair() {
     const f = this.fire(PLAYER)!, seen = new Uint8Array(SIZE * SIZE), q = [Math.floor(f.z + 2.5) * SIZE + Math.floor(f.x)]; seen[q[0]!] = 1;
@@ -265,6 +263,7 @@ export class Sim {
   }
   private building(e: Ent) {
     if (e.kind !== "fire") return;
+    if (e.team === PLAYER && !e.queue.length && !this.list(u => u.team === PLAYER && u.kind === "gatherer").length) { e.queue.push("gatherer"); this.events.push({ t: "msg", x: e.x, z: e.z, text: "No gatherers left. A new one is on the way" }); } // never stuck without one
     if (e.queue.length) { e.work += TICK; if (e.work >= TRAIN_TIME[e.queue[0]!]!) { e.work = 0; const k = e.queue.shift() as Kind, a = this.rand() * 6.28; for (let r = 2.4; r < 7; r += .4) { const x = e.x + Math.cos(a + r * 3) * r, z = e.z + Math.sin(a + r * 3) * r; if (this.free(x, z)) { this.add(k, e.team, x, z); break; } } } }
     if (e.team !== PLAYER && e.eggs.some(x => x > 1e5)) { /* hoarded eggs stay eggs */ }
     for (let i = e.eggs.length - 1; i >= 0; i--) { e.eggs[i]! -= TICK; if (e.eggs[i]! > 0) continue; e.eggs.splice(i, 1); this.stats.hatched += e.team === PLAYER ? 1 : 0; this.events.push({ t: "hatch", x: e.x + 2, z: e.z + 1, team: e.team }); if (e.team === PLAYER) this.add("baby", WILD, e.x + 2, e.z + 1.4, { home: e.id }); else this.add("raptor", e.team, e.x + 2, e.z + 1.8); }
@@ -272,7 +271,7 @@ export class Sim {
   // ---- the other tribe
   private tribe() {
     const f = this.fire(ENEMY), mine = this.fire(PLAYER); if (!f || !mine) return;
-    this.enemyTrain -= TICK; if (this.enemyTrain <= 0) { this.enemyTrain = 38; if (this.list(e => e.team === ENEMY && e.kind === "hunter").length < Math.min(9, 3 + this.t / 110)) this.add("hunter", ENEMY, f.x, f.z + 2.6); }
+    this.enemyTrain -= TICK; if (this.enemyTrain <= 0) { this.enemyTrain = K.tribeTrain; if (this.list(e => e.team === ENEMY && e.kind === "hunter").length < Math.min(10, 3 + this.t / K.tribeGrow)) this.add("hunter", ENEMY, f.x, f.z + 2.6); }
     this.nextRaid -= TICK;
     if (this.nextRaid <= 0) {
       this.nextRaid = K.raidEvery; const h = this.list(e => e.team === ENEMY && (e.kind === "hunter" || e.kind === "raptor") && e.order === "idle").slice(0, 2 + this.wave++); if (!h.length) return;

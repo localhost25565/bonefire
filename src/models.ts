@@ -71,26 +71,28 @@ export function buildable(calm: boolean) {
 const one = (g: Geo, scale = 1): Model => ({ parts: [{ name: "body", geo: g.build(), at: [0, 0, 0] }], scale });
 
 // ---- people. They face +x and are 1.75 tall.
-function person(fur: number, hair: number, skin: number, item: "spear" | "none", paint = 0): Model {
+function person(fur: number, hair: number, skin: number, item: "spear" | "none", paint = 0, woman = false): Model {
   const up = { up: [1, 0, 0] as V }, S: ColorFn = (_t, _a, q) => C(skin).multiplyScalar(.8 + noise(q.x * 13 + 2, q.y * 13 + q.z * 9) * .5), F: ColorFn = (_t, _a, q) => C(fur).multiplyScalar(.55 + noise(q.x * 20, q.y * 9 + q.z * 22)), b = new Geo(), spear = item === "spear", elbow = (k: number): V => k > 0 && spear ? [.06, 1.13, .27] : [-.02, 1.12, k * .27];
   const bones: Bone[] = [["hips", -1, [0, .95, 0]], ["body", 0, [0, 1.05, 0]], ["head", 1, [.02, 1.52, 0]], ["legL", 0, [0, .9, -.09]], ["shinL", 3, [.04, .48, -.09]], ["legR", 0, [0, .9, .09]], ["shinR", 5, [.04, .48, .09]], ["armL", 1, [0, 1.4, -.19]], ["foreL", 7, elbow(-1)], ["armR", 1, [0, 1.4, .19]], ["foreR", 9, elbow(1)]]; bones.push(spear ? ["spear", 10, [.3, 1.12, .25]] : ["axe", 10, [.16, .92, .25]]);
   b.skin = v => v.y < .86 ? [0, v.z > 0 ? 5 : 3, .7 * ramp(.86, .62, v.y) * Math.min(1, Math.abs(v.z) / .08)] : chain(v.y, 0, [1.08, .12, 1], [1.52, .04, 2]);
-  b.loft([[0, .86, 0, .15, .11], [.02, 1.24, 0, .185, .13], [.01, 1.38, 0, .2, .11], [.02, 1.5, 0, .06, .06], [.025, 1.58, 0, .055, .055]], S, { ...up, n: 10 });
-  b.loft([[0, .6, 0, .2, .18], [0, .95, 0, .17, .135], [.02, 1.3, .015, .2, .145]], F, { ...up, n: 12, bump: .06 });
-  for (let i = 0; i < 40; i++) { const a = R() * 6.28; b.card(V3(Math.cos(a) * .17, .68, Math.sin(a) * .19), V3(0, -1, 0), V3(Math.cos(a), .2, Math.sin(a)), .06, rr(.08, .16), C(fur).multiplyScalar(rr(.6, 1.2))); }
+  const sh = woman ? .155 : .2, hip = woman ? .178 : .17; b.loft([[0, .86, 0, .15, .11], [.02, 1.24, 0, sh * .92, .13], [.01, 1.38, 0, sh, .11], [.02, 1.5, 0, .06, .06], [.025, 1.58, 0, .055, .055]], S, { ...up, n: 10 });
+  b.loft(woman ? [[0, .5, 0, .215, .19], [0, .9, 0, hip, .14], [.005, 1.1, 0, .135, .115], [.03, 1.27, 0, .165, .15], [.015, 1.38, 0, .15, .12]] : [[0, .6, 0, .2, .18], [0, .95, 0, .17, .135], [.02, 1.3, .015, .2, .145]], F, { ...up, n: 12, bump: .06 });
+  for (let i = 0; i < 40; i++) { const a = R() * 6.28; b.card(V3(Math.cos(a) * .17, woman ? .57 : .68, Math.sin(a) * .19), V3(0, -1, 0), V3(Math.cos(a), .2, Math.sin(a)), .06, rr(.08, .16), C(fur).multiplyScalar(rr(.6, 1.2))); }
   for (let i = 0; i < 44; i++) { const a = R() * 6.28; b.card(V3(Math.cos(a) * .12, rr(1.36, 1.46), Math.sin(a) * .18), V3(Math.cos(a) * .5, -1, Math.sin(a) * .6).normalize(), V3(Math.cos(a), .6, Math.sin(a)).normalize(), .07, rr(.08, .15), C(fur).lerp(C(0xb09870), rr(.15, .4))); }
+  if (woman) { b.loft([[0, 1.07, 0, .148, .128], [0, 1.12, 0, .146, .126]], 0x4a2c1a, { ...up, n: 10, s: 1, bump: 0 }); for (let i = 0; i < 9; i++) { const a = -1.3 + i / 8 * 2.6; b.blob(.03 + Math.cos(a) * .115, 1.43 - Math.cos(a) * .05, Math.sin(a) * .1, .018, .022, .018, i % 2 ? 0xe8dcc0 : 0xb8502c, 5); } }
   b.skin = () => [2, 2, 0]; b.loft([[.03, 1.54, 0, .05, .055], [.04, 1.63, 0, .074, .09], [.02, 1.74, 0, .078, .095], [.01, 1.81, 0, .02, .02]], S, { ...up, n: 10, s: 3, bump: 0 }); b.blob(.135, 1.665, 0, .025, .03, .018, skin, 6);
   if (paint) b.stick([.118, 1.69, -.07], [.118, 1.69, .07], .022, .022, paint);
   for (let i = 0; i < 90; i++) { const a = rr(.95, 5.33), y = rr(1.62, 1.84), r = y > 1.76 ? .06 : .095; b.card(V3(.005 + Math.cos(a) * r, y, Math.sin(a) * r), V3(Math.cos(a) * .25, -1, Math.sin(a) * .25).normalize(), V3(Math.cos(a), .5, Math.sin(a)).normalize(), .055, rr(.1, .2), C(hair).multiplyScalar(rr(.7, 1.7))); }
-  for (let i = 0; i < 22; i++) { const a = rr(-1, 1); b.card(V3(.03 + Math.cos(a) * .088, 1.63, Math.sin(a) * .075), V3(.15, -1, 0).normalize(), V3(Math.cos(a), .2, Math.sin(a)), .04, rr(.06, .13), C(hair).multiplyScalar(rr(.8, 1.7))); }
+  if (woman) { for (let i = 0; i < 80; i++) { const y = rr(1.18, 1.66), z = rr(-.095, .095) * (.55 + (y - 1.1)); b.card(V3(-.1 - (1.66 - y) * .13, y, z), V3(-.12, -1, z).normalize(), V3(-1, .3, z * 4).normalize(), .06, rr(.12, .2), C(hair).multiplyScalar(rr(.7, 1.6))); } b.stick([.105, 1.735, -.06], [.105, 1.735, .06], .016, .016, 0xb8502c, 5); }
+  else for (let i = 0; i < 22; i++) { const a = rr(-1, 1); b.card(V3(.03 + Math.cos(a) * .088, 1.63, Math.sin(a) * .075), V3(.15, -1, 0).normalize(), V3(Math.cos(a), .2, Math.sin(a)), .04, rr(.06, .13), C(hair).multiplyScalar(rr(.8, 1.7))); }
   for (const k of [-1, 1]) {
     const l = b, T = k < 0 ? 3 : 5, A = k < 0 ? 7 : 9; b.skin = v => v.y > .82 ? [T, 0, .5 * ramp(.82, .95, v.y)] : chain(-v.y, T, [-.48, .07, T + 1]); l.loft([[0, .92, k * .09, .09, .1], [.03, .7, k * .095, .08, .09], [.04, .48, k * .09, .055, .06], [-.02, .32, k * .09, .058, .068], [-.03, .08, k * .09, .04, .045]], S, { ...up, n: 8, s: 3 }); l.loft([[-.02, .32, k * .09, .07, .08], [-.03, .12, k * .09, .058, .06]], F, { ...up, n: 8, s: 2 }); l.loft([[-.09, .04, k * .09, .035, .035], [.05, .04, k * .095, .05, .038], [.17, .025, k * .1, .035, .02]], 0x3c2c20, { n: 7, s: 2 });
     const e = elbow(k), h: V = k > 0 && spear ? [.28, 1.12, .25] : [.14, .92, k * .24], a = b, D = V3(h[0], h[1], h[2]).sub(V3(0, 1.4, k * .19)).normalize(), E = V3(...e); b.skin = v => chain(v.clone().sub(E).dot(D), A, [0, .06, A + 1]);
-    a.loft([[0, 1.4, k * .19, .06, .065], [...e, .045, .048], [...h, .03, .032]], S, { up: [1, 0, .05], n: 8, s: 3 }); a.blob(h[0] + .02, h[1], h[2], .05, .045, .04, skin, 6);
+    a.loft([[0, 1.4, k * (woman ? .165 : .19), woman ? .048 : .06, woman ? .052 : .065], [...e, woman ? .038 : .045, woman ? .04 : .048], [...h, .03, .032]], S, { up: [1, 0, .05], n: 8, s: 3 }); a.blob(h[0] + .02, h[1], h[2], .05, .045, .04, skin, 6);
     if (k > 0 && !spear) { b.skin = () => [11, 11, 0]; a.stick([.0, .9, .25], [.62, 1.0, .25], .024, .02, 0x5e452c); a.loft([[.5, .84, .25, .05, .04], [.56, 1.0, .25, .06, .075], [.58, 1.14, .25, .045, .05]], 0x8f8b80, { ...up, n: 6, s: 2, bump: 0 }); }
     if (k > 0 && spear) { b.skin = () => [11, 11, 0]; a.stick([.3, .15, .25], [.3, 2.1, .25], .02, .018, 0x5e452c); a.loft([[.3, 2.06, .25, .016, .03], [.3, 2.16, .25, .014, .05], [.3, 2.4, .25, .003, .004]], 0xa8a498, { ...up, n: 5, s: 2, bump: 0 }); }
   }
-  return { parts: [{ name: "mesh", geo: b.build(), at: [0, 0, 0] }], bones, scale: 1.15 };
+  return { parts: [{ name: "mesh", geo: b.build(), at: [0, 0, 0] }], bones, scale: woman ? 1.09 : 1.15 };
 }
 
 // ---- Utahraptor: long, low and feathered
@@ -164,8 +166,8 @@ function egg(): Model { const g = new Geo(); eggOn(g, 0, .3, 0, 1.9); return one
 export function makeModels(): Record<string, Model> {
   const baby = raptor(0xb09c74, 0x5a4a36, 0xd8c8a4, 0x9a6c40);
   return {
-    gatherer: person(0x9a7446, 0x2a1c14, 0xa8744e, "none"), hunter: person(0x5e4028, 0x1c1512, 0x9c6a48, "spear"),
-    foeGatherer: person(0x4a4c50, 0x14100e, 0x94664a, "none", 0xb01c1c), foeHunter: person(0x34363a, 0x0e0b0a, 0x8c6044, "spear", 0xc41e1e),
+    gatherer: person(0xa57c4c, 0x3a2216, 0xb07c56, "none", 0, true), hunter: person(0x5e4028, 0x1c1512, 0x9c6a48, "spear"),
+    foeGatherer: person(0x4a4c50, 0x14100e, 0x94664a, "none", 0xb01c1c, true), foeHunter: person(0x34363a, 0x0e0b0a, 0x8c6044, "spear", 0xc41e1e),
     raptor: raptor(0x9a7a54, 0x35291f, 0xccb890, 0xa84428, 0xe8a030), foeRaptor: raptor(0x5a5450, 0x1c1816, 0x8c8478, 0x8c1818, 0xb01c1c), wildRaptor: raptor(0x7c7048, 0x2c2a1c, 0xb0a47c, 0x4c6a70), baby: { ...baby, scale: .48 },
     tree0: tree(), tree1: tree(), tree2: treefern(), tree3: treefern(), berry: berry(), rock0: rock(1.05), rock1: rock(1.15), fern: fern(),
     fire: campfire(), hut: hut(0xc87828), foeHut: hut(0x9c1e1e), pen: pen(0xc87828), nest: nest(), egg: egg(),
