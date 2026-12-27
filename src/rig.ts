@@ -40,13 +40,27 @@ export function poseRaptor(b: Bones, m: Motion) {
   for (const [n, g] of [["R", 1], ["L", -1]] as const) { const q = sin(f + (g < 0 ? PI : 0)), v = max(0, cos(f + (g < 0 ? PI : 0))), air = max(leap, hit * .4); set(b["leg" + n], .58 * q * w + .3 * u + air * (.75 + g * .15)); set(b["shin" + n], (-.1 - .75 * v) * w - .6 * u - air * .35); set(b["foot" + n], (.1 + .95 * v + .25 * max(0, -q)) * w + .35 * u - air * .5); set(b["wing" + n], -.15 * w + breath * .02 + flare * .35, g * -flare * .55, g * -(flare * .75 + .05 * w)); }
 }
 
-/** A snake is one long chain. Moving, a wave runs from its head to its tail. Resting, it lies curled with its head up. */
-export function poseSnake(b: Bones, m: Motion) {
-  const w = m.move, f = m.phase, rest = 1 - w, t = m.t + m.id * 2.3, breath = sin(t * .9), hit = m.since < .6 ? 1 - soft(.12, .6, m.since) : 0, u = soft(0, 1, m.wind), act = max(u, hit), A = .5, k = .75, up = rest * (.6 + .4 * soft(-.3, .6, sin(t * .3)));
-  b.hips!.position.set(.9 * hit - .35 * u, b.hips!.userData.y as number, 0); set(b.hips, 0, A / k * cos(f) * w);
-  for (let i = 1; i <= 8; i++) set(b["t" + i], 0, A * sin(f - i * k) * w + (.36 + i * .06 + breath * .012) * rest);
-  for (let i = 1; i <= 4; i++) set(b["f" + i], [0, .12, .3, .1, -.18][i]! * max(up, act) - (i > 2 ? .22 * hit : 0) + m.flinch * .08, -A * sin(f + i * k) * w * (1 - act) + ([0, -.35, -.5, .45, .55][i]! * (1 + .5 * u) + (i > 2 ? glance(m.t, m.id, 3.4) * .18 : 0)) * rest * (1 - hit));
-  set(b.head, -.3 * max(up, act) + .28 * u - .1 * hit, (glance(m.t, m.id + 4, 2.6) * .4 * rest - A / k * cos(f + 5 * k) * w * .5) * (1 - act));
+/** The snake at rest: how much each joint bends, so the body lies in rings that fit inside each other. */
+const RING = 1.55, RINGS = (() => { const o = [0]; let r = RING; for (let i = 1; i <= 15; i++) { const a = .56 / r; o.push(a); r = max(.42, r - .8 * a / (2 * PI)); } return o; })();
+/** A snake is one long chain. Moving, it follows the path its head took, with a wave on top. `past` tells which way it faced that far back. Resting, it lies in a coil with its head up, and it strikes from there. */
+export function poseSnake(b: Bones, m: Motion, past: (back: number) => number = () => 0) {
+  const w = m.move, f = m.phase, rest = 1 - w, t = m.t + m.id * 2.3, breath = sin(t * .9), hit = m.since < .7 ? 1 - soft(.16, .7, m.since) : 0, u = soft(0, 1, m.wind) * (1 - hit), A = .68, wave = (s: number) => A * sin(f + s * 1.5), look = glance(m.t, m.id, 3.4), up = rest * (.8 + .2 * soft(-.3, .6, sin(t * .3)));
+  b.hips!.position.set(.7 * hit * rest, b.hips!.userData.y as number, -RING * rest); set(b.hips, 0, wave(0) * w);
+  for (let i = 1; i <= 15; i++) { const s = -i * .56; set(b["t" + i], 0, (wave(s) - wave(s + .56) + past(-s) - past(-s - .56)) * w + RINGS[i]! * (1 + breath * .012) * rest); }
+  const F = [[.62, -.95], [.3, -.55], [-.5, .7 + look * .2]] as const, S = [[.38, -.62], [-.16, -.12], [-.2, .36]] as const;
+  for (let i = 1; i <= 3; i++) { const s = i * .6, [p, y] = F[i - 1]!, [q, z] = S[i - 1]!; set(b["f" + i], (p * (up + .25 * u) * (1 - hit) + q * hit) * rest + m.flinch * .08, (wave(s) - wave(s - .6)) * w * .8 + (y * (1 + .25 * u) * (1 - hit) + z * hit) * rest); }
+  set(b.head, (-.42 * up * (1 - hit) + .16 * u) * rest, (.8 * (1 - hit) + .38 * hit + look * .3 * (1 - hit) - .1 * u) * rest - wave(1.8) * .7 * w);
+}
+/** A wolf gallops: the back legs push together, then the front legs reach out, and the back bends with them. */
+export function poseWolf(b: Bones, m: Motion) {
+  const w = m.move, f = m.phase, rest = 1 - w, t = m.t + m.id * 3.7, breath = sin(t * 1.7), hit = m.since < .5 ? 1 - soft(.12, .5, m.since) : 0, u = soft(0, 1, m.wind) * (1 - hit), sniff = rest * soft(.55, .8, sin(t * .27 + 1)) * (1 - max(u, hit)), look = glance(m.t, m.id, 2.4) * .55 * rest * (1 - sniff) * (1 - max(u, hit)), flex = sin(f + .4);
+  b.hips!.position.set((b.hips!.userData.x as number) - .22 * u + .6 * hit, (b.hips!.userData.y as number) + (.07 * sin(f + 1.6) + .01) * w - .13 * u + .1 * hit + breath * .008 * rest, 0);
+  set(b.hips, .11 * flex * w - .05 * u + .12 * hit); set(b.body, -.2 * flex * w - .1 * u - .04 * hit + breath * .01 * rest); set(b.neck, (.12 * flex - .2) * w - .85 * sniff - .12 * u - .15 * hit + m.flinch * .25, look * .5); set(b.head, (.06 - .05 * flex) * w + .3 * sniff + sniff * sin(t * 9) * .04 + .2 * u + .18 * hit, look * .8);
+  set(b.tail1, -.75 * w + .1 * flex * w - .5 * u - .4 * hit, sin(t * 1.4) * .12 * rest); set(b.tail2, -.35 * w - .3 * u, sin(t * 1.4 - .8) * .16 * rest);
+  for (const [n, ph, k] of [["R", 0, 1], ["L", .55, -1]] as const) {
+    const q = sin(f + ph), v = max(0, cos(f + ph)); set(b["leg" + n], (.72 * q + .05) * w + .28 * u - .55 * hit + .02 * k * rest); set(b["shin" + n], (-.1 - .75 * v) * w - .5 * u + .3 * hit); set(b["foot" + n], (.1 + .95 * v) * w + .4 * u - .1 * hit);
+    const Q = sin(f + PI * .95 + ph), V = max(0, cos(f + PI * .95 + ph)); set(b["arm" + n], (.68 * Q - .05 - .15 * V) * w + .3 * u + (.75 + .15 * k) * hit); set(b["fore" + n], (.05 + .95 * V) * w - .35 * u + .3 * hit); set(b["paw" + n], -.95 * V * w - .4 * hit);
+  }
 }
 /** Every other dinosaur. Each one is a mix of a few habits: walks on four legs, swings its tail, bites, or claws. */
 export type Habit = "ram" | "peck" | "tail" | "bite" | "claw";

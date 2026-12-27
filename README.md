@@ -1,6 +1,6 @@
 # Bonefire (prototype)
 
-A pixel art strategy game about cave people and dinosaurs. Gather, raise a family, farm, build walls, live through rain and snow, steal eggs, tame dinosaurs, dire wolves and Titanoboa and put out the other tribe's fire.
+A pixel art strategy game about cave people and dinosaurs. Gather, raise a family, farm, plant trees, build walls, live through rain and snow, steal eggs, tame dinosaurs, dire wolves and Titanoboa and put out the other tribe's fire.
 
 This is a prototype. It answers one question: **is it fun to steal eggs, tame raptors and raid?** It will be thrown away or rebuilt after that.
 

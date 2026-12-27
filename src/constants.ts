@@ -12,7 +12,7 @@ export const DEFAULTS = {
   familyTime: 5, childGrow: 25, breedTime: 6,
   perTent: 5, tribeTrain: 36, tribeGrow: 85, tribeEgg: 200,
   dayLength: 300,
-  farmGrows: 1.4, farmHolds: 90, treeBack: 150, treeGrow: 90,
+  farmGrows: 1.4, farmHolds: 90, treeBack: 120, treeGrow: 80, seedsPerTree: 2, berriesPerSeed: 60, plantTime: 1.6,
 };
 export const K = { ...DEFAULTS };
 export type Cost = { food: number; wood: number; stone: number };
@@ -39,6 +39,6 @@ export const DINO: Record<Species, Dino> = {
   theri: { name: "Therizinosaurus", job: "cuts lots of wood", hp: 210, speed: 2.8, power: 19, r: .95, long: .8, wall: .6, tall: 4.1, leg: 1.8, guards: 1, eggs: 2, gives: "wood" },
   ptera: { name: "Pteranodon", job: "flies over water and walls", hp: 60, speed: 6, power: 7, r: .6, long: .4, wall: .2, tall: 3.4, leg: 1, guards: 2, eggs: 2, flies: true },
   rex: { name: "T. rex", job: "the strongest fighter", hp: 620, speed: 3.5, power: 44, r: 1.45, long: 1.7, wall: 2, tall: 4.1, leg: 2.3, guards: 1, eggs: 1, boss: true },
-  boa: { name: "Titanoboa", job: "a giant snake that swims, and holds its prey", hp: 520, speed: 3.2, power: 27, r: 1.15, long: 1.5, wall: .4, tall: 2, leg: 2.7, guards: 1, eggs: 1, swims: true, boss: true },
+  boa: { name: "Titanoboa", job: "a giant snake that swims, and holds its prey", hp: 520, speed: 3.2, power: 27, r: 1.15, long: 1.5, wall: .4, tall: 1.7, leg: 2.27, guards: 1, eggs: 1, swims: true, boss: true },
   wolf: { name: "Dire wolf", job: "fast pack hunter, stronger in the snow", hp: 80, speed: 5, power: 11, r: .6, long: .1, wall: .2, tall: 1.9, leg: 1, guards: 0, eggs: 0, winter: true },
 };
