@@ -4,12 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "bun ./index.html",
+    "start": "bun start.ts",
     "build": "rm -rf dist && NODE_ENV=production bun build ./index.html --outdir dist --minify && bun pack.ts",
     "check": "tsc --noEmit"
   },
   "dependencies": {
-    "@fontsource/jersey-15": "^6.0.0",
     "three": "^0.188.0"
   },
   "devDependencies": {

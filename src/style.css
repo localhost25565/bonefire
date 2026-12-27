@@ -1,4 +1,4 @@
-@import "@fontsource/jersey-15/400.css";
+@font-face{font-family:"Jersey 15";src:url("../art/font.woff2") format("woff2");font-display:swap}
 :root{--ink:#140e0c;--rock:#4a372b;--rock2:#6a5140;--lip:#a88560;--bone:#f0dfba;--ember:#f08a2c;--red:#a32c12;--paint:#2a100a;color-scheme:dark}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--ink);overflow:hidden;overscroll-behavior:none}
