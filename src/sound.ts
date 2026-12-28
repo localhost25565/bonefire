@@ -3,7 +3,7 @@ import type { Event } from "./sim.ts";
 import { settings } from "./settings.ts";
 
 let ac: BaseAudioContext | undefined, fx: GainNode, tune: GainNode, wild: GainNode, noise: AudioBuffer, wind: GainNode, glow: GainNode, drops: GainNode;
-const ear = { x: 0, z: 0, half: 14 }, last = new Map<string, number>(), rnd = (a: number, b: number) => a + Math.random() * (b - a);
+const ear = { x: 0, z: 0, half: 14, yaw: 0 }, last = new Map<string, number>(), rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 export function setup(ctx: BaseAudioContext) {
   ac = ctx; last.clear(); const squash = new DynamicsCompressorNode(ctx, { threshold: -16, ratio: 5 }); const soft = new WaveShaperNode(ctx, { curve: Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 1.6) * .9) }); squash.connect(new GainNode(ctx, { gain: .6 })).connect(soft).connect(ctx.destination); // rounds off peaks, so many sounds at once never crackle
@@ -52,7 +52,7 @@ export type Sound = keyof typeof SOUNDS;
 /** Play a sound. With a place on the map, it gets quieter with distance and comes from the left or right. */
 export function play(name: Sound, x?: number, z?: number, vol = 1) {
   if (!ac || !settings.sound) return; const now = ac.currentTime; let pan = 0; if (now - (last.get(name) ?? -1) < .06) return;
-  if (x !== undefined && z !== undefined) { const far = Math.max(0, Math.hypot(x - ear.x, (z - ear.z) * 1.3) - ear.half); vol *= Math.max(0, 1 - far / 13) ** 2; pan = Math.max(-.7, Math.min(.7, (x - ear.x) / ear.half * .55)); if (vol < .02) return; }
+  if (x !== undefined && z !== undefined) { const far = Math.max(0, Math.hypot(x - ear.x, (z - ear.z) * 1.3) - ear.half); vol *= Math.max(0, 1 - far / 13) ** 2; pan = Math.max(-.7, Math.min(.7, ((x - ear.x) * Math.cos(ear.yaw) - (z - ear.z) * Math.sin(ear.yaw)) / ear.half * .55)); if (vol < .02) return; }
   last.set(name, now); const g = new GainNode(ac, { gain: vol }); g.connect(new StereoPannerNode(ac, { pan })).connect(fx); SOUNDS[name]({ to: g, at: now + .005 }, rnd(.92, 1.08));
 }
 
@@ -93,8 +93,8 @@ export function music(on: boolean, raid: boolean, night: number) {
 
 // ---- nature: wind and birds by day, crickets by night, and a crackling fire you hear when you are near it
 let next = 0, bird = 0, cricket = 0, pop = 0;
-export function nature(on: boolean, x: number, z: number, half: number, night: number, rain: number, snow: number, fires: { x: number; z: number }[]) {
-  Object.assign(ear, { x, z, half }); if (!ac || ac.currentTime < next) return; const t = ac.currentTime; next = t + .1; wild.gain.setTargetAtTime(on ? (settings.nature / 100) ** 2 * 3 : 0, t, .3); if (!on || !settings.nature) return;
+export function nature(on: boolean, x: number, z: number, half: number, night: number, rain: number, snow: number, fires: { x: number; z: number }[], yaw = 0) {
+  Object.assign(ear, { x, z, half, yaw }); if (!ac || ac.currentTime < next) return; const t = ac.currentTime; next = t + .1; wild.gain.setTargetAtTime(on ? (settings.nature / 100) ** 2 * 3 : 0, t, .3); if (!on || !settings.nature) return;
   const near = fires.map(f => Math.max(0, 1 - Math.max(0, Math.hypot(f.x - x, f.z - z) - half * .4) / 14)).reduce((a, b) => Math.max(a, b), 0); drops.gain.setTargetAtTime(rain * .13, t, .4); wind.gain.setTargetAtTime(.05 + snow * .06 + rain * .02 + .035 * Math.sin(t * .31) + .02 * Math.sin(t * .83), t, .5); glow.gain.setTargetAtTime(near * .3, t, .2);
   const o = (pan: number): Out => { const p = new StereoPannerNode(ac!, { pan }); p.connect(wild); return { to: p, at: t + .01 }; };
   if (near > .05 && t > pop) { pop = t + rnd(.05, .45); hiss(o(rnd(-.2, .2)), 0, rnd(1400, 4200), 900, rnd(.012, .04), near * rnd(.1, .5)); }
