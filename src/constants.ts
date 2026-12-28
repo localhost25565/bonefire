@@ -7,13 +7,13 @@ export const DEFAULTS = {
   windUp: 0.3, attackEvery: 1.1,
   gatherFood: 1.6, gatherWood: 1.3, gatherStone: 1.0, carry: 10,
   hatchTime: 25, tameTime: 3, tameFood: 20, babyStays: 80, growTime: 20,
-  firstRaid: 240, raidEvery: 140,
+  firstRaid: 480, raidEvery: 200,
   guardSight: 5.5, guardChase: 15, fireLight: 6.5,
   familyTime: 5, childGrow: 25, breedTime: 6,
-  perTent: 5, tribeTrain: 36, tribeGrow: 85, tribeEgg: 200,
+  perTent: 5, tribeTrain: 36, tribeGrow: 120, tribeEgg: 420,
   dayLength: 300,
   farmGrows: 1.4, farmHolds: 90, treeBack: 120, treeGrow: 80, seedsPerTree: 2, berriesPerSeed: 60, plantTime: 1.6,
-  herdEvery: 75, preySight: 3.8, meatSpeed: 5, meatCarry: 20, meatStays: 180, makeTime: 8, towerRange: 3,
+  herdEvery: 120, preySight: 3.8, meatSpeed: 5, meatCarry: 20, meatStays: 180, makeTime: 8, towerRange: 3,
 };
 export const K = { ...DEFAULTS };
 export type Cost = { food: number; wood: number; stone: number };
