@@ -46,7 +46,7 @@ export class WallPlan {
       if (this.gate) { const c = COST.gate!; this.gate.ok = wood >= c.wood && res.stone >= c.stone; if (this.gate.ok) wood -= c.wood; }
     }
     const door = this.gate ? gateTiles(this.gate.x, this.gate.z, this.gate.turn) : [];
-    this.spots = all.filter(p => !(this.gate?.ok && door.some(([x, z]) => x === p.x && z === p.z))).map(p => { if (door.some(([x, z]) => x === p.x && z === p.z)) return { ...p, s: "open" }; if (!sim.free(p.x, p.z) || gates.some(g => gateTiles(g.x, g.z, g.turn).some(([x, z]) => x === p.x && z === p.z))) return { ...p, s: "there" }; if (!sim.canBuild("wall", p.x, p.z)) return { ...p, s: "no" }; if (wood < COST.wall!.wood) return { ...p, s: "wait" }; wood -= COST.wall!.wood; return { ...p, s: "ok" }; });
+    this.spots = all.filter(p => !(this.gate?.ok && door.some(([x, z]) => x === p.x && z === p.z))).map(p => { if (door.some(([x, z]) => x === p.x && z === p.z)) return { ...p, s: "open" }; if (!sim.knows(p)) return { ...p, s: "no" }; if (!sim.free(p.x, p.z) || gates.some(g => gateTiles(g.x, g.z, g.turn).some(([x, z]) => x === p.x && z === p.z))) return { ...p, s: "there" }; if (!sim.canBuild("wall", p.x, p.z)) return { ...p, s: "no" }; if (wood < COST.wall!.wood) return { ...p, s: "wait" }; wood -= COST.wall!.wood; return { ...p, s: "ok" }; });
   }
   /** Orders everything you can pay for. Returns what went wrong, if anything. */
   build(sim: Sim, ids: number[]) {

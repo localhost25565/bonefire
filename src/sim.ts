@@ -69,6 +69,7 @@ const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.
 export class Sim {
   t = 0; ents = new Map<number, Ent>(); events: Event[] = []; over: "" | "win" | "lose" = ""; why: "fire" | "gatherers" | "hunters" = "fire";
   grid = new Uint8Array(SIZE * SIZE); // 0 free, 1 water, 2 blocked, 3 and 4 a gate that only opens for that tribe
+  /** Which tiles you have explored: 0 is still dark. It never gets dark again. */ seen = new Uint8Array(SIZE * SIZE); private look = 0;
   res: Cost[] = [{ food: 120, wood: 90, stone: 0 }, { food: 200, wood: 150, stone: 60 }];
   seed: number; land: Land = "valley"; water: Water = "river"; wave = 0; nextRaid = K.firstRaid; enemyTrain = 20; gone = false; people: Person[] = []; private luck = [0, 0]; private warned = false;
   /** Rain and snow go smoothly from 0 to 1, for both tribes at once. */
@@ -83,9 +84,21 @@ export class Sim {
   constructor(seed: number) {
     this.seed = seed; this.rs = (seed * 48271 + 11) % 2147483647 || 1; for (let i = 0; i < 5; i++) this.rand(); this.land = (["valley", "plains", "jungle"] as const)[this.rand() * 3 | 0]!; this.water = (["river", "bends", "streams", "lakes"] as const)[this.rand() * 4 | 0]!;
     for (let tries = 0; tries < 30; tries++) { this.ents.clear(); this.grid.fill(0); this.next = 1; this.people = []; this.makeMap(); if (this.fair()) break; }
+    this.explore(); this.events = [];
   }
-  save() { const { events: _, ents, grid, ...rest } = this; return JSON.stringify({ v: SAVE, ...rest, ents: [...ents.values()], grid: grid.join("") }); }
-  static load(text: string) { const { v, ents, grid, ...rest } = JSON.parse(text); if (v !== SAVE) throw new Error(`made by another version (${v})`); const s = new Sim(rest.seed); Object.assign(s, rest); s.ents = new Map((ents as Ent[]).map(e => [e.id, { ...e, stuck: e.stuck ?? 0, on: e.on ?? 0, rider: e.rider ?? 0, saddle: !!e.saddle, pack: e.pack ?? null, hunts: !!e.hunts }])); s.grid = Uint8Array.from(grid as string, Number); return s; }
+  save() { const { events: _, ents, grid, seen, ...rest } = this; return JSON.stringify({ v: SAVE, ...rest, ents: [...ents.values()], grid: grid.join(""), seen: seen.join("") }); }
+  static load(text: string) { const { v, ents, grid, seen, ...rest } = JSON.parse(text); if (v !== SAVE) throw new Error(`made by another version (${v})`); const s = new Sim(rest.seed); Object.assign(s, rest); s.ents = new Map((ents as Ent[]).map(e => [e.id, { ...e, stuck: e.stuck ?? 0, on: e.on ?? 0, rider: e.rider ?? 0, saddle: !!e.saddle, pack: e.pack ?? null, hunts: !!e.hunts }])); s.grid = Uint8Array.from(grid as string, Number); if (seen) s.seen = Uint8Array.from(seen as string, Number); else { s.explore(); s.events = []; } return s; }
+  /** Has your tribe been close enough to see this place? */
+  knows(e: { x: number; z: number }) { const c = (v: number) => Math.max(0, Math.min(SIZE - 1, v | 0)); return this.seen[c(e.z) * SIZE + c(e.x)] === 1; }
+  /** Everyone in your tribe lights up the land around them. */
+  private explore() {
+    const dark = this.list(e => (e.kind === "nest" || (e.kind === "fire" && e.team === ENEMY)) && !this.knows(e));
+    for (const e of this.ents.values()) {
+      if (e.team !== PLAYER || (isBuilding(e) && e.progress < 1) || isWall(e)) continue; const r = e.kind === "fire" ? K.seeFire : e.kind === "tower" ? K.seeTower : isBuilding(e) ? K.seeBuilding : flies(e) ? K.seeFlying : K.seeUnit;
+      for (let j = Math.max(0, Math.floor(e.z - r)); j <= Math.min(SIZE - 1, e.z + r); j++) for (let i = Math.max(0, Math.floor(e.x - r)); i <= Math.min(SIZE - 1, e.x + r); i++) if (Math.hypot(i + .5 - e.x, j + .5 - e.z) <= r) this.seen[j * SIZE + i] = 1;
+    }
+    for (const e of dark) if (this.knows(e)) this.events.push({ t: "msg", x: e.x, z: e.z, text: e.kind === "fire" ? "You found the other tribe's camp" : `You found a ${DINO[e.species].name} nest` });
+  }
   rand() { this.rs = (this.rs * 16807) % 2147483647; return this.rs / 2147483647; }
   private rr(a: number, b: number) { return a + this.rand() * (b - a); }
   get(id: number) { return this.ents.get(id); }
@@ -236,12 +249,12 @@ export class Sim {
     }
     if (c.t === "build") {
       const u = mine(c.ids).filter(e => e.kind === "gatherer"); if (!u.length) return "Select a gatherer first";
-      if (c.kind === "wall") { const put: Ent[] = [], all = (c.spots ?? line(c.x, c.z, c.x2, c.z2)).filter(([x, z]) => this.canBuild("wall", x, z)); if (!all.length) return "There is no room here"; let no = ""; for (const [x, z] of all) { no = this.pay(team, COST.wall!); if (no) break; const b = this.add("wall", team, x, z, { progress: 0 }); b.hp = 10; put.push(b); } if (!put.length) return no; for (const e of u) this.order(e, "build", put.sort((p, q) => dist(p, e) - dist(q, e))[0]!.id); return no; }
-      if (!this.canBuild(c.kind, c.x, c.z, c.turn, team)) return "There is no room here";
+      if (c.kind === "wall") { const put: Ent[] = [], all = (c.spots ?? line(c.x, c.z, c.x2, c.z2)).filter(([x, z]) => this.canBuild("wall", x, z) && (team !== PLAYER || this.knows({ x, z }))); if (!all.length) return "There is no room here"; let no = ""; for (const [x, z] of all) { no = this.pay(team, COST.wall!); if (no) break; const b = this.add("wall", team, x, z, { progress: 0 }); b.hp = 10; put.push(b); } if (!put.length) return no; for (const e of u) this.order(e, "build", put.sort((p, q) => dist(p, e) - dist(q, e))[0]!.id); return no; }
+      if (team === PLAYER && !this.knows(c)) return "Explore this place first"; if (!this.canBuild(c.kind, c.x, c.z, c.turn, team)) return "There is no room here";
       const no = this.pay(team, COST[c.kind]!); if (no) return no; if (c.kind === "gate") for (const [x, z] of gateTiles(c.x, c.z, !!c.turn)) for (const w of this.list(e => e.kind === "wall" && e.x === x && e.z === z)) this.remove(w); const b = this.add(c.kind, team, c.x, c.z, { progress: 0, turn: !!c.turn }); b.hp = 20; for (const e of u) this.order(e, "build", b.id); return "";
     }
     if (c.t === "plant") {
-      const u = mine(c.ids).filter(e => e.kind === "gatherer"); if (!u.length) return "Select a gatherer first"; if (this.spare(c.seed, team) < 1) return `You have no ${c.seed} seeds left`; if (!this.canPlant(c.x, c.z)) return "There is no room here";
+      const u = mine(c.ids).filter(e => e.kind === "gatherer"); if (!u.length) return "Select a gatherer first"; if (this.spare(c.seed, team) < 1) return `You have no ${c.seed} seeds left`; if (team === PLAYER && !this.knows(c)) return "Explore this place first"; if (!this.canPlant(c.x, c.z)) return "There is no room here";
       this.plots.push({ x: c.x, z: c.z, seed: c.seed, team }); for (const e of u) if (e.order !== "plant") { e.back = e.order === "gather" ? e.target : e.order === "return" ? e.home || e.back : 0; this.order(e, "plant"); } return "";
     }
     if (c.t === "remove") { let why = ""; for (const e of c.ids.map(i => this.get(i))) { if (!e || e.team !== team || !isBuilding(e) || e.kind === "fire") continue; if (e.eggs.length) { why = "There is an egg in this pen"; continue; } const b = COST[e.kind]!, q = this.res[team]!; for (const k of ["food", "wood", "stone"] as const) q[k] += Math.floor(b[k] / 2); this.events.push({ t: "die", x: e.x, z: e.z, team, kind: e.kind }); this.remove(e); } return why; }
@@ -266,7 +279,7 @@ export class Sim {
   step() {
     if (this.over) return; this.t += TICK;
     for (const e of [...this.ents.values()]) { if (!this.ents.has(e.id)) continue; e.age += TICK; if (isUnit(e)) this.unit(e); else if (isBuilding(e)) this.building(e); else if (e.kind === "berry" && e.left < 120) e.left = Math.min(120, e.left + TICK * .25 * this.growth()); else if (e.kind === "tree" && e.progress < 1) e.progress = Math.min(1, e.progress + TICK / K.treeGrow * this.growth()); else if (e.kind === "carcass" && e.age > K.meatStays) this.remove(e); }
-    this.spread(); this.tribe(); this.weather(); this.regrow(); this.herds(); this.craft(); if (this.plots.length && !this.list(e => e.team === PLAYER && e.order === "plant").length) this.plots = [];
+    this.spread(); this.tribe(); this.weather(); this.regrow(); this.herds(); this.craft(); if ((this.look -= TICK) <= 0) { this.look = .4; this.explore(); } if (this.plots.length && !this.list(e => e.team === PLAYER && e.order === "plant").length) this.plots = [];
   }
   /** How fast plants grow: four times as fast in the rain, not at all in the snow. */
   private growth() { return (1 + 3 * this.rain) * (1 - this.snow); }
