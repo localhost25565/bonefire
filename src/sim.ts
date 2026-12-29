@@ -478,17 +478,17 @@ export class Sim {
       }
     }
   }
-  /** A scout walks to the edge of the dark, looks around, and goes on. Three empty places in a row, or one find, and it is time to go home. */
+  /** A scout walks to the edge of the dark, looks around, and goes on. Most places are empty. After one find, or many empty places, it is time to go home. */
   private explorer(e: Ent, own?: Ent) {
-    if (!own) return this.idle(e); if (e.work > 0) { e.moving = false; e.work += TICK; if (e.work < K.searchTime) return; e.work = 0; e.auto = false; if (this.find(e) || ++e.back >= 3) return this.order(e, "return", own.id); }
+    if (!own) return this.idle(e); if (e.work > 0) { e.moving = false; e.work += TICK; if (e.work < K.searchTime) return; e.work = 0; e.auto = false; if (this.find(e) || ++e.back >= K.scoutStops) return this.order(e, "return", own.id); }
     if (e.path.length) return this.walk(e); if (e.auto) { e.work = TICK; return; } // it got there
     let tries = 0; for (let k = 0; k < 120 && tries < 14; k++) { const a = this.rr(0, 6.28), d = this.rr(6, 14 + k * .5), x = e.x + Math.cos(a) * d, z = e.z + Math.sin(a) * d; if (!this.free(x, z) || this.knows({ x, z }) || !this.quiet(x, z, 10) || this.earth.sites(x, z, 13).some(s => s.kind !== "home") || this.rivals().some(t => dist(t, { x, z }) < 14)) continue; tries++; const p = this.route(e, x, z, .5); if (p.length) { e.path = p; e.auto = true; return; } }
     if (e.back) return this.order(e, "return", own.id); e.hunts = false; if (e.team === PLAYER) this.events.push({ t: "msg", x: e.x, z: e.z, text: `${this.people[e.who]?.name} found no more dark land to explore here` }); this.order(e, "return", own.id);
   }
   /** What a scout finds: food, wood, stone, seeds, hides, bones or even an egg. */
   private find(e: Ent) {
-    if (this.rand() > K.findChance) return false; const r = this.rand(), n = 15 + (this.rand() * 5 | 0) * 5, name = this.people[e.who]?.name ?? "Your scout"; let what = "";
-    if (r < .36) { e.carry = r < .12 ? "food" : r < .24 ? "wood" : "stone"; e.amount = n; what = `${n} ${e.carry}`; } else if (r < .54) { e.pack = { hide: 0, bone: 0, tree: 3 }; what = "3 tree seeds"; } else if (r < .68) { e.pack = { hide: 0, bone: 0, berry: 2 }; what = "2 berry seeds"; } else if (r < .79) { e.pack = { hide: 2, bone: 0 }; what = "2 hides"; } else if (r < .9) { e.pack = { hide: 0, bone: 2 }; what = "2 bones"; }
+    if (this.rand() > K.findChance) return false; const r = this.rand(), n = 5 + (this.rand() * 3 | 0) * 5, name = this.people[e.who]?.name ?? "Your scout"; let what = "";
+    if (r < .45) { e.carry = r < .15 ? "food" : r < .3 ? "wood" : "stone"; e.amount = n; what = `${n} ${e.carry}`; } else if (r < .62) { e.pack = { hide: 0, bone: 0, tree: 1 }; what = "a tree seed"; } else if (r < .77) { e.pack = { hide: 0, bone: 0, berry: 1 }; what = "a berry seed"; } else if (r < .87) { e.pack = { hide: 1, bone: 0 }; what = "a hide"; } else if (r < .97) { e.pack = { hide: 0, bone: 1 }; what = "a bone"; }
     else { const s = (["raptor", "trike", "galli", "para", "anky", "theri", "ptera"] as const)[this.rand() * 7 | 0]!; e.held = { left: 0, species: s }; e.hasEgg = true; what = `a lost ${DINO[s].name} egg`; }
     if (e.team === PLAYER) this.events.push({ t: "msg", x: e.x, z: e.z, text: `${name} found ${what}` }); return true;
   }
