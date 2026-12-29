@@ -13,7 +13,7 @@ export const DEFAULTS = {
   perTent: 5, tribeTrain: 36, tribeGrow: 120, tribeEgg: 420,
   dayLength: 300,
   farmGrows: 1.4, farmHolds: 90, treeBack: 120, treeGrow: 80, seedsPerTree: 2, berriesPerSeed: 60, plantTime: 1.6,
-  herdEvery: 120, preySight: 3.8, meatSpeed: 5, meatCarry: 20, meatStays: 180, makeTime: 8, towerRange: 3,
+  herdEvery: 120, preySight: 3.8, meatSpeed: 5, meatCarry: 20, meatStays: 180, bodyFades: 2.3, makeTime: 8, towerRange: 3,
   seeFire: 15, seeTower: 19, seeBuilding: 8, seeUnit: 9, seeFlying: 15,
 };
 export const K = { ...DEFAULTS };
