@@ -1,7 +1,7 @@
 // All numbers that shape how the game feels. Debug controls change them live.
 export const DEFAULTS = {
-  gathererSpeed: 2.8, hunterSpeed: 3.0, babySpeed: 2.2,
-  gathererHp: 45, hunterHp: 75,
+  gathererSpeed: 2.8, hunterSpeed: 3.0, scoutSpeed: 3.9, babySpeed: 2.2,
+  gathererHp: 45, hunterHp: 75, scoutHp: 55,
   gathererDamage: 4, hunterDamage: 11, wildPower: .6,
   hunterRange: 4.6, meleeRange: 1.3,
   windUp: 0.3, attackEvery: 1.1,
@@ -12,9 +12,9 @@ export const DEFAULTS = {
   familyTime: 5, childGrow: 25, breedTime: 6,
   perTent: 5, tribeTrain: 36, tribeGrow: 120, tribeEgg: 420,
   dayLength: 300,
-  farmGrows: 1.4, farmHolds: 90, treeGrow: 300, berryGrow: 240, seedsPerTree: 2, berriesPerSeed: 60, plantTime: 1.6,
+  farmGrows: 1.4, farmHolds: 90, treeGrow: 300, berryGrow: 240, seedsPerTree: 2, berriesPerSeed: 60, plantTime: 1.6, farmerSpeed: 1.6, farmerSees: 6, searchTime: 2.5, findChance: .6,
   herdEvery: 120, preySight: 3.8, meatSpeed: 5, meatCarry: 20, meatStays: 180, bodyFades: 2.3, makeTime: 8, towerRange: 3,
-  seeFire: 15, seeTower: 19, seeBuilding: 8, seeUnit: 9, seeFlying: 15,
+  seeFire: 15, seeTower: 19, seeBuilding: 8, seeUnit: 9, seeScout: 14, seeFlying: 15,
 };
 export const K = { ...DEFAULTS };
 export type Cost = { food: number; wood: number; stone: number };
