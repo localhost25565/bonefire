@@ -123,6 +123,7 @@ export class Sim {
   res: Cost[] = [{ food: 120, wood: 90, stone: 0 }];
   seed: number; wave = 0; nextRaid = K.firstRaid; raider = 0; people: Person[] = []; private luck = [0]; private joined = -1; private slept = -1; /** Children who grew up since the tribe last had a shaman. */ private hope = 0; /** When the next ritual is possible. All rituals share this. */ ritualAt = 0; /** The fire flares until this time. */ flare = 0; /** The weather a shaman feels coming. */ private omen: Sky | null = null; /** A raid is going on. Checked a few times a second. */ #alarm = false; private warned = false;
   /** Rain and snow go smoothly from 0 to 1, for both tribes at once. */
+  /** Groups the player made, to call them quickly. */ squads: { n: number; ids: number[] }[] = [];
   /** The last night a Smilodon could come. */ prowled = 0; sky: Sky = "sun"; skyLeft = 180; rain = 0; snow = 0;
   stats = { hatched: 0, tamed: 0, stolen: 0, lostEggs: 0 };
   /** Seeds each tribe owns, and the places where they still have to be planted. */

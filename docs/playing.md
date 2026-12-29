@@ -45,7 +45,7 @@ With nobody selected you see **Build**, **Bag** and, with two tamed dinosaurs of
 | Spikes | Y | Walls without spikes | Adds [spikes](buildings.md) to that wall and all walls joined to it |
 | Remove | Delete | Buildings | Takes them down and gives half the cost back |
 
-The **groups** on the left call people from anywhere. Press one, or its number, to select everyone in it. Press again to go through the jobs in that group one by one, and then back to everyone. With several jobs selected, you can also press one of the portraits above the buttons to keep only that job.
+The **Groups** button on the left (C) opens a list of groups, to call people from anywhere. The list closes when you press the map. Press a group, or its number, to select everyone in it. The numbers also work when the list is closed. Press again to go through the jobs in that group one by one, and then back to everyone. With several jobs selected, you can also press one of the portraits above the buttons to keep only that job.
 
 | Group | Key | Who is in it |
 | --- | --- | --- |
@@ -53,6 +53,9 @@ The **groups** on the left call people from anywhere. Press one, or its number, 
 | Fighters | 2 or F | Hunters, guards and dinosaurs that fight |
 | Special | 3 | Scouts and the shaman |
 | Dinosaurs | 4 | All your tamed animals |
+| Your own | 5 to 9 | Anyone you put in it |
+
+**Make your own group:** select people or tamed animals, for example two hunters and a Utahraptor, and open the list and press **+ Group** under it. They can be in more than one group, and the group stays when you save. Select it and press **Ungroup** to take it away. Nobody is harmed. When you have many groups, scroll the list with the mouse wheel or your finger.
 
 The **Tribe** button (T) at the top has three more:
 
