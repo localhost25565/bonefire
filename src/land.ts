@@ -55,11 +55,18 @@ export class Earth {
   /** How many tiles to the closest trail. */
   trail(x: number, z: number) { return Math.min(Math.abs(this.toTrail(x, z, 31)), Math.abs(this.toTrail(z, x, 37))); }
   private pool(x: number, z: number) { for (let b = -8; b <= 8; b += 2) for (let a = -8; a <= 8; a += 2) if (this.water(x + a, z + b)) return true; return false; }
-  private water(x: number, z: number) { const s = this.seed, a = x + (hills(s + 41, x / 17, z / 17) - .5) * 14, b = z + (hills(s + 43, x / 17, z / 17) - .5) * 14; return Math.abs(hills(s + 47, a / 75, b / 75) - .5) < .021 || rough(s + 53, x / 21, z / 21) > .8; }
-  /** Is this tile under water? near: the sites within 22 tiles. */
-  wet(x: number, z: number, near: Site[]) {
-    if (!this.water(x, z) || this.trail(x, z) < 2) return false;
-    for (const s of near) { if (far(s, x, z) < (s.kind === "nest" ? 5 : 14)) return false; if (Math.abs(z - s.z) < 1.7) { const d = this.toTrail(s.x, s.z, 31); if ((x - s.x) * d >= 0 && Math.abs(x - s.x) <= Math.abs(d)) return false; } } // a dry way from here to the trail
-    return true;
+  /** Rivers run where this is 0. They bend around camps and nests. */
+  private stream(x: number, z: number, near: Site[]) {
+    const f = (x: number, z: number) => { const s = this.seed, a = x + (hills(s + 41, x / 23, z / 23) - .5) * 22, b = z + (hills(s + 43, x / 23, z / 23) - .5) * 22; return hills(s + 47, a / 80, b / 80) - .5; };
+    let v = f(x, z); for (const s of near) { const nest = s.kind === "nest", d = far(s, x, z) / (nest ? 12 : 27); if (d < 1) v += (f(s.x, s.z) < 0 ? -1 : 1) * (nest ? .12 : .4) * (1 - d * d) ** 2; } return v;
+  }
+  /** Which way the water runs here, and how far the middle of the river is, in tiles. */
+  flow(x: number, z: number, near: Site[] = []) { const v = this.stream(x, z, near), a = this.stream(x + 1, z, near) - v, b = this.stream(x, z + 1, near) - v, g = Math.hypot(a, b) || 1e-6; return { x: -b / g, z: a / g, d: Math.abs(v) / Math.max(g, .004) }; }
+  private water(x: number, z: number, near: Site[] = []) { return this.flow(x, z, near).d < 1.7 + hills(this.seed + 59, x / 13, z / 13) * 1.7 || rough(this.seed + 53, x / 21, z / 21) > .84; }
+  /** 0 is dry, 1 is deep water, and 2 is a ford: shallow water you can walk through. near: the sites within 27 tiles. */
+  wet(x: number, z: number, near: Site[]): 0 | 1 | 2 {
+    if (!this.water(x, z, near)) return 0; let ford = this.trail(x, z) < 2;
+    for (const s of near) { if (far(s, x, z) < (s.kind === "nest" ? 5 : 14)) return 0; if (Math.abs(z - s.z) < 1.7) { const d = this.toTrail(s.x, s.z, 31); if ((x - s.x) * d >= 0 && Math.abs(x - s.x) <= Math.abs(d)) ford = true; } } // everyone can walk from here to the trail
+    return ford ? 2 : 1;
   }
 }

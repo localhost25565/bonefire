@@ -23,7 +23,7 @@ export const rival = (e: { team: number }) => e.team !== PLAYER && e.team !== WI
 /** Another tribe. When nobody is near, everything they have is kept in asleep. */
 export type Tribe = { team: number; name: string; x: number; z: number; train: number; gone: boolean; asleep?: Ent[] };
 /** One square piece of the land. grid: 0 free, 1 water, 2 blocked, 3 and up a gate that only opens for that tribe. When nobody is near, everything on it is kept in asleep. */
-type Piece = { grid: Uint8Array; wet: Uint8Array; seen: Uint8Array; made: boolean; asleep?: Ent[]; /** When someone was last near. */ t: number };
+type Piece = { /** From before the water was a river. */ old?: boolean; /** Shallow water you can walk through. */ ford?: Uint8Array; grid: Uint8Array; wet: Uint8Array; seen: Uint8Array; made: boolean; asleep?: Ent[]; /** When someone was last near. */ t: number };
 const TRIBES = ["Ash", "Flint", "Thorn", "Red Clay", "Black Fern", "Owl", "Marsh", "Long Tooth", "Cold Stone", "Smoke", "Antler", "Mud", "Raven", "Tusk", "Pale Moon", "Reed"] as const;
 /** What you can plant from the bag. */
 export type Seed = "tree" | "berry";
@@ -118,19 +118,19 @@ export class Sim {
   // ---- saving
   save() {
     const { events: _, ents, pieces, quick: _q, earth: _e, eye: _y, tribes, ...rest } = this;
-    return JSON.stringify({ v: SAVE, ...rest, ents: thin(ents.values()), tribes: tribes.map(t => ({ ...t, asleep: t.asleep && thin(t.asleep) })), pieces: [...pieces].filter(([, p]) => p.made || p.seen.includes(1)).map(([k, p]) => { let s = ""; for (let i = 0; i < p.grid.length; i += 4) { let b = 0; for (let j = 0; j < 4; j++) b |= (p.wet[i + j]! | p.seen[i + j]! << 1) << j * 2; s += String.fromCharCode(b); } return { k, bits: btoa(s), made: p.made, t: +p.t.toFixed(1), asleep: p.asleep && thin(p.asleep) }; }) });
+    return JSON.stringify({ v: SAVE, ...rest, ents: thin(ents.values()), tribes: tribes.map(t => ({ ...t, asleep: t.asleep && thin(t.asleep) })), pieces: [...pieces].filter(([, p]) => p.made || p.seen.includes(1)).map(([k, p]) => { let s = ""; for (let i = 0; i < p.grid.length; i += 4) { let b = 0; for (let j = 0; j < 4; j++) b |= (p.wet[i + j]! | p.seen[i + j]! << 1) << j * 2; s += String.fromCharCode(b); } return { k, bits: btoa(s), river: !p.old, made: p.made, t: +p.t.toFixed(1), asleep: p.asleep && thin(p.asleep) }; }) });
   }
   static load(text: string) {
     const { v, ents, pieces, tribes, ...rest } = JSON.parse(text); if (v === 2) return Sim.loadOld(JSON.parse(text)); if (v !== SAVE) throw new Error(`made by another version (${v})`);
     const s = new Sim(rest.seed, true); Object.assign(s, rest); s.earth = new Earth(s.seed, s.oldLand);
-    for (const p of pieces as { k: number; bits: string; made: boolean; t: number; asleep?: Partial<Ent>[] }[]) { const q = s.piece(p.k, false), b = atob(p.bits); for (let i = 0; i < q.grid.length; i++) { const n = b.charCodeAt(i >> 2) >> i % 4 * 2; q.wet[i] = q.grid[i] = n & 1; q.seen[i] = n >> 1 & 1; } q.made = p.made; q.t = p.t; q.asleep = p.asleep && full(p.asleep); }
+    for (const p of pieces as { k: number; river?: boolean; bits: string; made: boolean; t: number; asleep?: Partial<Ent>[] }[]) { const q = s.piece(p.k, !!p.river), b = atob(p.bits); q.old = !p.river; for (let i = 0; i < q.grid.length; i++) { const n = b.charCodeAt(i >> 2) >> i % 4 * 2; q.wet[i] = q.grid[i] = n & 1; q.seen[i] = n >> 1 & 1; } q.made = p.made; q.t = p.t; q.asleep = p.asleep && full(p.asleep); }
     s.tribes = (tribes as (Tribe & { asleep?: Partial<Ent>[] })[]).map(t => ({ ...t, asleep: t.asleep && full(t.asleep) })); s.ents = new Map(full(ents).map(e => [e.id, e]));
     for (const l of [s.ents.values(), ...[...s.pieces.values()].map(p => p.asleep ?? []), ...s.tribes.map(t => t.asleep ?? [])]) for (const e of l) s.block(e, true); return s;
   }
   /** Worlds from before the land was endless become the middle of it. The new land starts at their edge. */
   private static loadOld({ v: _, ents, grid, seen, land, water: _w, gone, enemyTrain, freeJobs, stumps: _s, ...rest }: { v: number; ents: Ent[]; grid: string; seen?: string; land: Land; water: string; gone: boolean; enemyTrain: number; freeJobs?: boolean; seed: number; people: Person[]; plots: Plot[]; stumps?: unknown; next: number }) {
     const s = new Sim(rest.seed, true); Object.assign(s, rest); s.purse(WILD); s.land = s.oldLand = land; s.earth = new Earth(s.seed, land);
-    for (let j = 0; j < OLD; j++) for (let i = 0; i < OLD; i++) { const X = i + OLD_AT, Z = j + OLD_AT, p = s.piece(s.key(X, Z), false), n = Z % CH * CH + X % CH; p.made = true; p.wet[n] = p.grid[n] = +(grid[j * OLD + i] === "1"); if (seen?.[j * OLD + i] === "1") s.show(X, Z); }
+    for (let j = 0; j < OLD; j++) for (let i = 0; i < OLD; i++) { const X = i + OLD_AT, Z = j + OLD_AT, p = s.piece(s.key(X, Z), false), n = Z % CH * CH + X % CH; p.made = p.old = true; p.wet[n] = p.grid[n] = +(grid[j * OLD + i] === "1"); if (seen?.[j * OLD + i] === "1") s.show(X, Z); }
     for (const e of ents) { for (const k of ["x", "goalX"] as const) e[k] += OLD_AT; for (const k of ["z", "goalZ"] as const) e[k] += OLD_AT; e.path = []; e.repath = 0; if (e.den) e.den = { x: e.den.x + OLD_AT, z: e.den.z + OLD_AT }; if (!freeJobs && isPerson(e)) (e as Ent).girl = e.kind === "gatherer"; if (e.order === "move") e.order = "idle"; if (e.kind === "berry" && e.left < 1) Object.assign(e, { left: 120, progress: .02 }); if (e.kind === "fire") s.hearths[e.team] = e.id; if (e.kind === "fire" || e.kind === "nest") s.bare.push({ x: e.x, z: e.z, fire: e.kind === "fire" }); }
     s.ents = new Map(full(ents).map(e => [e.id, e])); for (const e of s.ents.values()) s.block(e, true); for (const q of s.plots) { q.x += OLD_AT; q.z += OLD_AT; }
     const f = s.fire(1); s.tribes = [{ team: 1, name: TRIBES[s.seed % TRIBES.length]!, x: f?.x ?? HOME, z: f?.z ?? HOME, train: enemyTrain, gone: gone || !f }];
@@ -141,10 +141,14 @@ export class Sim {
   private key(x: number, z: number) { return Math.floor(z / CH) * WIDE + Math.floor(x / CH); }
   private piece(k: number, water = true) {
     let p = this.quick[k]; if (p) return p; p = { grid: new Uint8Array(CH * CH), wet: new Uint8Array(CH * CH), seen: new Uint8Array(CH * CH), made: false, t: this.t }; this.quick[k] = p; this.pieces.set(k, p); if (!water) return p;
-    const X = k % WIDE * CH, Z = Math.floor(k / WIDE) * CH, near = this.earth.sites(X + CH / 2, Z + CH / 2, CH / 2 + 22); for (let j = 0; j < CH; j++) for (let i = 0; i < CH; i++) if (this.earth.wet(X + i + .5, Z + j + .5, near)) p.wet[j * CH + i] = p.grid[j * CH + i] = 1; return p;
+    const X = k % WIDE * CH, Z = Math.floor(k / WIDE) * CH, near = this.earth.sites(X + CH / 2, Z + CH / 2, CH / 2 + 28); for (let j = 0; j < CH; j++) for (let i = 0; i < CH; i++) { const w = this.earth.wet(X + i + .5, Z + j + .5, near); if (w === 1) p.wet[j * CH + i] = p.grid[j * CH + i] = 1; else if (w) (p.ford ??= new Uint8Array(CH * CH))[j * CH + i] = 1; } return p;
   }
   /** What is on this tile: 0 free, 1 water, 2 blocked, 3 and up a gate. */
   tile(i: number, j: number) { return i < 0 || j < 0 || i >= SIZE || j >= SIZE ? 2 : this.piece((j / CH | 0) * WIDE + (i / CH | 0)).grid[j % CH * CH + i % CH]!; }
+  /** Is this shallow water that you can walk through? */
+  ford(i: number, j: number) { return i >= 0 && j >= 0 && i < SIZE && j < SIZE && !!this.piece((j / CH | 0) * WIDE + (i / CH | 0)).ford?.[j % CH * CH + i % CH]; }
+  /** Which way the water runs here. */
+  flow(x: number, z: number) { return this.earth.flow(x, z); }
   private put(i: number, j: number, v: number) { if (i >= 0 && j >= 0 && i < SIZE && j < SIZE) this.piece((j / CH | 0) * WIDE + (i / CH | 0)).grid[j % CH * CH + i % CH] = v; }
   /** Was this tile ever seen? */
   saw(i: number, j: number) { return !!this.quick[(j / CH | 0) * WIDE + (i / CH | 0)]?.seen[j % CH * CH + i % CH]; }
@@ -220,7 +224,7 @@ export class Sim {
   private remove(e: Ent) { this.block(e, false); this.ents.delete(e.id); }
 
   // ---- what lives where
-  private found(kind: Kind, x: number, z: number, more: Partial<Ent> = {}) { if (this.free(x, z)) this.add(kind, WILD, x, z, more); }
+  private found(kind: Kind, x: number, z: number, more: Partial<Ent> = {}) { if (this.free(x, z) && !this.ford(x | 0, z | 0)) this.add(kind, WILD, x, z, more); }
   /** A fire with tents, berries, rocks and a few trees around it. */
   private camp(team: number, x: number, z: number, tents: number, r: () => number) {
     this.add("fire", team, x, z); const a0 = r() * 6.28, huts = [4.95, 3.75, 5.95].slice(0, tents).map((a, i) => [Math.cos(a0 + a) * (i ? 6.4 : 5.6), Math.sin(a0 + a) * (i ? 6.4 : 5.6)] as const); for (const [a, b] of huts) this.add("hut", team, x + a, z + b);
@@ -337,11 +341,11 @@ export class Sim {
     return "";
   }
   private pay(team: number, c: Cost) { const r = this.res[team]!; for (const k of ["food", "wood", "stone"] as const) if (r[k] < c[k]) return `Not enough ${k}`; r.food -= c.food; r.wood -= c.wood; r.stone -= c.stone; return ""; }
-  canBuild(kind: Building, x: number, z: number, turn = false, team = PLAYER) { if (kind === "wall" || kind === "gate") return (kind === "wall" ? [[x, z] as const] : gateTiles(x, z, turn)).every(([a, b]) => this.free(a, b) || (kind === "gate" && !!this.list(e => e.kind === "wall" && e.team === team && e.x === a && e.z === b).length)) && !this.list(e => e.kind === "nest" && dist(e, { x, z }) < 2.4).length; const r = RADIUS[kind] + .3; for (let b = -r; b <= r; b += .5) for (let a = -r; a <= r; a += .5) if (Math.hypot(a, b) <= r && !this.free(x + a, z + b)) return false; return !this.list(e => ((isBuilding(e) && !isWall(e)) || e.kind === "nest") && dist(e, { x, z }) < r + RADIUS[e.kind] + .8).length; }
+  canBuild(kind: Building, x: number, z: number, turn = false, team = PLAYER) { if (kind === "wall" || kind === "gate") return (kind === "wall" ? [[x, z] as const] : gateTiles(x, z, turn)).every(([a, b]) => this.free(a, b) || (kind === "gate" && !!this.list(e => e.kind === "wall" && e.team === team && e.x === a && e.z === b).length)) && !this.list(e => e.kind === "nest" && dist(e, { x, z }) < 2.4).length; const r = RADIUS[kind] + .3; for (let b = -r; b <= r; b += .5) for (let a = -r; a <= r; a += .5) if (Math.hypot(a, b) <= r && (!this.free(x + a, z + b) || this.ford(x + a | 0, z + b | 0))) return false; return !this.list(e => ((isBuilding(e) && !isWall(e)) || e.kind === "nest") && dist(e, { x, z }) < r + RADIUS[e.kind] + .8).length; }
   /** Seeds that are not already meant for a marked place. */
   spare(seed: Seed, team: number) { return this.bag[team]![seed] - this.plots.filter(p => p.seed === seed && p.team === team).length; }
   /** Plants need open ground, away from buildings and nests, and with room to walk between them. */
-  canPlant(x: number, z: number, own?: Plot) { return this.free(x, z) && !this.plots.some(p => p !== own && Math.hypot(p.x - x, p.z - z) < 1.4) && !this.list(e => (e.kind === "tree" || e.kind === "berry" ? 1.4 : isBuilding(e) || e.kind === "nest" ? RADIUS[e.kind] + 1.2 : 0) > dist(e, { x, z })).length; }
+  canPlant(x: number, z: number, own?: Plot) { return this.free(x, z) && !this.ford(x | 0, z | 0) && !this.plots.some(p => p !== own && Math.hypot(p.x - x, p.z - z) < 1.4) && !this.list(e => (e.kind === "tree" || e.kind === "berry" ? 1.4 : isBuilding(e) || e.kind === "nest" ? RADIUS[e.kind] + 1.2 : 0) > dist(e, { x, z })).length; }
   private seeds(team: number, seed: Seed, n: number, e: Ent) { if (team === WILD) return; this.bag[team]![seed] += n; this.events.push({ t: "seed", seed, n, team, x: e.x, z: e.z }); }
   /** Is there a saddle for this one? */
   private seat(t: Ent) { return t.saddle || this.saddles[t.team]! > this.list(e => e.team === t.team && e.order === "ride" && !e.on && e.target !== t.id && !this.get(e.target)?.saddle).length; }

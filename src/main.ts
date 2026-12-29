@@ -167,7 +167,7 @@ const S = map.width, at = { x: 0, z: 0 }; let paint = new Map<string, Uint32Arra
 /** The colors of one piece of land. They never change, so they are kept. */
 function tint(ci: number, cj: number) {
   const key = `${ci},${cj}`; let p = paint.get(key); if (p) return p; p = new Uint32Array(CH * CH); paint.set(key, p); const land = { valley: ["#5a6a3c", "#66763f", "#4d5c36"], plains: ["#93824a", "#a08f55", "#80703f"], jungle: ["#33573f", "#3d6446", "#2a4a36"] };
-  for (let b = 0; b < CH; b++) for (let a = 0; a < CH; a++) { const i = ci * CH + a, j = cj * CH + b, n = noise(i * .35, j * .35) * .7 + ((i * 7 + j * 13) % 5) * .06, wet = (x: number, z: number) => sim.tile(x, z) === 1; p[b * CH + a] = hex(wet(i, j) ? wet(i, j - 1) && wet(i - 1, j) ? "#2f6670" : "#5a9a9c" : land[sim.landAt(i + .5, j + .5)][n > .56 ? 1 : n < .36 ? 2 : 0]!); } return p;
+  for (let b = 0; b < CH; b++) for (let a = 0; a < CH; a++) { const i = ci * CH + a, j = cj * CH + b, n = noise(i * .35, j * .35) * .7 + ((i * 7 + j * 13) % 5) * .06, wet = (x: number, z: number) => sim.tile(x, z) === 1; p[b * CH + a] = hex(sim.ford(i, j) ? "#86a89c" : wet(i, j) ? wet(i, j - 1) && wet(i - 1, j) ? "#2f6670" : "#5a9a9c" : land[sim.landAt(i + .5, j + .5)][n > .56 ? 1 : n < .36 ? 2 : 0]!); } return p;
 }
 /** Small painted signs: a flame, a tent, a pen and an egg. */
 const SIGNS: Record<string, string[]> = { fire: ["...x...", "..xx...", "..xxx..", ".xxxxx.", ".xxxxx.", "xxxxxxx", ".xxxxx."], hut: ["..x..", ".xxx.", ".xxx.", "xxxxx", "xx.xx"], pen: ["x.x.x", "xxxxx", "x.x.x", "xxxxx"], farm: ["xxxxx", ".....", "xxxxx", ".....", "xxxxx"], tower: ["xxxxx", "xxxxx", ".x.x.", ".x.x.", "xx.xx"], egg: [".xx.", "xxxx", "xxxx", ".xx."] };
