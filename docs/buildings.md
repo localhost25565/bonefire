@@ -13,4 +13,5 @@ Press **Build**, choose one, and click the ground. The game picks a builder for 
 
 - You cannot take down a pen that has an egg in it.
 - For walls, click to set corners, or press **Full ring** for a ring with an opening. Then press Build.
-- R turns a gate.
+- **Turn** (R) turns a tent, pen, farm or tower while you place it. You can also select a finished one and turn it. The next building looks the same way as the last one you turned while placing.
+- A gate follows your wall. R turns it the other way, but only while you place it.

@@ -30,6 +30,12 @@ bun run build
 
 The buttons only change the world through `sim.cmd`. Every order goes through that one place.
 
+## Before every commit
+
+- Run `bun run check`.
+- Update this guide in the same commit when something changes for the player.
+- Keep it to one feature per commit.
+
 ## Debug window
 
 Press the key above Tab, or the Debug button. You can change every number while you play, add things, and see live stats. Add `?assets` to the address for the asset viewer. Neither is part of the public version.

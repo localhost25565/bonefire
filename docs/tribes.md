@@ -11,7 +11,7 @@ Other tribes live all over the map, in random places, and there is always one fa
 - When the horn sounds, everyone except hunters goes into the tents, or to the fire if the tents are full. They come out when the raiders are gone. If you give someone an order during the raid, they follow it.
 - Nobody can change jobs from the horn until the raiders are gone, so keep some hunters ready.
 
-A hunter on a tower warns you about 40 seconds before, and says which way they come from. A tamed Parasaurolophus hears them about 25 seconds before.
+A hunter on a tower warns you about 40 seconds before, and says which way they come from. A tamed Parasaurolophus hears them about 25 seconds before, and a [shaman](people.md#the-shaman) feels them about 15 seconds before.
 
 ## Beating a tribe
 

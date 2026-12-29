@@ -63,7 +63,7 @@ They do these on their own when they have nothing else to do. If you send one so
 
 Herds stay together. The oldest one leads, and the others follow it from place to place. If they get scared and run apart, they find each other again.
 
-Small groups of Dryosaurus come past your camp. They are the easiest food. Now and then a bigger herd of Triceratops, Parasaurolophus or Gallimimus passes by. Those are peaceful until you attack one, and give more meat, hides and bones. Three hunters against a herd of Triceratops is a hard fight.
+Small groups of Dryosaurus come past your camp. They are the easiest food. Now and then a bigger herd passes by: Triceratops or Gallimimus on the plains, Triceratops or Parasaurolophus in the valley, and Parasaurolophus in the jungle. Those are peaceful until you attack one, and give more meat, hides and bones. Three hunters against a herd of Triceratops is a hard fight.
 
 ## Riding
 

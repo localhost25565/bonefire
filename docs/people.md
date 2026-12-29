@@ -36,15 +36,16 @@ Select the shaman for the rituals. Each costs 40 food, and then all of them need
 ## What they do on their own
 
 - **No work:** after a short wait, gatherers find something useful near the fire, farmers look for food, scouts go exploring, and hunters bring in meat that lies nearby. Otherwise people walk about. People you sent to a place stay close to it, and wait longer first.
+- **Raids:** when the horn sounds, everyone except hunters goes into the tents until the raiders are gone. Scouts who are far away and people who carry an egg do not.
 - **Attacked:** people who do not hunt drop what they are doing and run to a tent with room. Nobody can hurt them inside. If every tent is full they run to the fire. They go back to work when it is safe.
 - **Rain and snow:** everyone with a place in a tent goes inside. Hunters only go if they have nothing to do, and come out when enemies are close.
 - **Night:** gatherers, farmers and children rest until morning. Hunters stay on guard, and scouts go on exploring.
 
-**Your orders come first.** Someone you give work at night, or in the rain, stays out until morning or until the sky clears.
+**Your orders come first.** Someone you give work at night, in the rain or during a raid stays out until morning, until the sky clears or until the raid is over.
 
 ## Getting better
 
-Anyone who is hurt heals slowly while they stand in the light of your fire.
+Anyone who is hurt heals slowly while they stand in the light of your fire. Rain makes that light smaller. A [shaman](#the-shaman) walks to people who are hurt near the fire and heals them too.
 
 ## Hunters team up
 
