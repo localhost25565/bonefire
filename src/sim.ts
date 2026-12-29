@@ -45,7 +45,7 @@ export type Ent = {
   cool: number; wind: number; /** Seconds it is still held by the giant snake. */ stuck: number; /** Where a wolf pack hunts. Wolves have no nest. */ den?: { x: number; z: number }; moving: boolean; age: number;
   species: Species; held: Egg | null; who: number; turn: boolean;
   eggs: Egg[]; mate: number; back: number; girl: boolean; genes: Genes; progress: number; left: number; home: number; variant: number; auto: boolean;
-  /** The dinosaur it rides, the tower it stands on or the tent it is in. */ on: number; rider: number; saddle: boolean; pack: Pack | null; /** Goes on hunting until told to stop. */ hunts: boolean; /** You gave an order at night or in bad weather, so they stay out until then. */ brave?: number; /** Where you sent them. They stay close to it. */ post?: { x: number; z: number }; /** Chose this work without you, and may change to other work. */ free?: boolean; /** Waits at the fire, because you called everyone. */ meet?: boolean; /** When it left home to raid you. */ raids?: number; /** Runs away until this time. */ scared?: number; /** Who a shaman is healing. */ mends?: number; /** What a Parasaurolophus carries for others. */ load?: Cost; /** It is running at a raider, and will hit much harder. */ rush?: boolean; /** When it last did that. */ rushed?: number; /** Lives in a herd without a nest, and is peaceful until one of them is hurt. */ roams?: boolean;
+  /** The dinosaur it rides, the tower it stands on or the tent it is in. */ on: number; rider: number; saddle: boolean; pack: Pack | null; /** Goes on hunting until told to stop. */ hunts: boolean; /** You gave an order at night or in bad weather, so they stay out until then. */ brave?: number; /** Where you sent them. They stay close to it. */ post?: { x: number; z: number }; /** Chose this work without you, and may change to other work. */ free?: boolean; /** Waits at the fire, because you called everyone. */ meet?: boolean; /** When it left home to raid you. */ raids?: number; /** Runs away until this time. */ scared?: number; /** A wild animal that does not fight until this time, or until someone hurts it. */ calmed?: number; /** Who a shaman is healing. */ mends?: number; /** What a Parasaurolophus carries for others. */ load?: Cost; /** It is running at a raider, and will hit much harder. */ rush?: boolean; /** When it last did that. */ rushed?: number; /** Lives in a herd without a nest, and is peaceful until one of them is hurt. */ roams?: boolean;
 };
 export type Event = { t: "hit" | "die" | "hatch" | "tame" | "grow" | "steal" | "save" | "raid" | "built" | "msg" | "throw" | "gain" | "born" | "hold" | "sky" | "seed" | "plant" | "made" | "stuff" | "mount" | "beat"; seed?: Seed; /** How high a spear starts. */ h?: number; x: number; z: number; text?: string; team?: number; x2?: number; z2?: number; kind?: Kind; by?: Kind; res?: "food" | "wood" | "stone"; n?: number; species?: Species; who?: number };
 export type Command =
@@ -62,6 +62,8 @@ export type Command =
   | { t: "ritual"; ids: number[] }
   /** The fire flares up and raiders run away for a moment. */
   | { t: "spirit"; ids: number[] }
+  /** Wild animals near the shaman stop fighting for a moment. */
+  | { t: "calm"; ids: number[] }
   /** Everyone does their own job: gatherers gather what you need most, farmers farm and hunters hunt. */
   | { t: "work"; ids: number[]; job: Job | "beast" }
   | { t: "job"; ids: number[]; job: Job }
@@ -323,6 +325,10 @@ export class Sim {
         else { o = this.chore(e, own); if (!o) why = "Nothing safe to gather near your fire"; }
         if (!o) continue; some = true; this.order(e, c.job === "hunter" ? "attack" : "gather", o.id); if (c.job === "hunter") e.hunts = true; if (c.job === "gatherer") e.free = true;
       } return some ? "" : why;
+    }
+    if (c.t === "calm") {
+      const e = mine(c.ids).find(e => e.kind === "shaman"); if (!e) return ""; if (this.t < this.ritualAt) return "The spirits need rest first"; const all = this.list(o => o.team === WILD && o.kind === "dino" && !DINO[o.species].prey && dist(o, e) < K.calmReach); if (!all.length) return "No wild animals are close to your shaman"; if (this.res[team]!.food < K.ritualFood) return "Not enough food";
+      this.res[team]!.food -= K.ritualFood; this.ritualAt = this.t + K.calmRest; for (const o of all) { o.calmed = this.t + K.calmTime * (DINO[o.species].boss ? .5 : 1); o.scared = undefined; this.idle(o); } this.events.push({ t: "msg", x: e.x, z: e.z, text: "The animals are calm. Be quick, and do not hurt them" }); return "";
     }
     if (c.t === "spirit") {
       const own = this.fire(team), e = mine(c.ids).find(e => e.kind === "shaman"); if (!e || !own) return ""; if (this.t < this.ritualAt) return "The spirits need rest first"; const foes = this.list(o => rival(o) && isUnit(o) && !o.on && dist(o, own) < K.spiritReach); if (!foes.length) return "Wait until raiders are at your fire"; if (dist(e, own) > K.spiritReach) return "The shaman is too far from the fire"; if (this.res[team]!.food < K.ritualFood) return "Not enough food";
@@ -679,6 +685,7 @@ export class Sim {
   }
   hurt(t: Ent, d: number, by?: Ent) {
     if (t.kind === "dino") d *= DINO[t.species].armor ?? 1; else if (isUnit(t)) d *= (this.made[t.team]?.armor ? .75 : 1) * (t.on ? .6 : 1); if (t.team === PLAYER && isUnit(t) && this.trophies.includes("boa")) d *= .9; t.hp -= d; this.events.push({ t: "hit", x: t.x, z: t.z, team: t.team, kind: t.kind, by: by?.kind, species: by?.species });
+    if (t.calmed) for (const o of this.list(o => !!o.calmed && dist(o, t) < K.calmReach)) o.calmed = undefined; // hurting one wakes them all
     if (by && t.kind === "dino" && t.team === WILD && by.team !== WILD) this.kin(t, (by.on && this.get(by.on)) || by); if (t.kind === "dino" && t.scared && t.scared > this.t && t.hp > 0) return;
     if (t.kind === "dino" && DINO[t.species].prey && t.hp > 0) { if (by) this.bolt(t, by); return; } if (by?.on) by = this.get(by.on) ?? by; // hit back at the dinosaur or the tower, not the one on top
     if (by && t.hp > 0 && !t.on && (t.kind === "hunter" || t.kind === "dino") && this.foe(t, by) && (t.order === "idle" || (t.order === "attack" && !isUnit(this.get(t.target) ?? t)))) this.order(t, "attack", by.id, t.x, t.z, true);
@@ -694,6 +701,7 @@ export class Sim {
   private dropEgg(e: Ent) { if (!e.hasEgg) return; e.hasEgg = false; this.add("egg", WILD, e.x, e.z, { held: e.held }); }
   private wild(e: Ent) {
     if (DINO[e.species].prey) return this.graze(e);
+    if (e.calmed) { if (e.calmed > this.t) { if (e.order !== "idle") this.idle(e); e.wind = 0; e.moving = false; return; } e.calmed = undefined; }
     if (e.scared) { if (e.scared > this.t) { this.walk(e); return; } e.scared = undefined; const n = this.get(e.home) ?? e.den; return n ? this.order(e, "move", 0, n.x + this.rr(-1.8, 1.8), n.z + 1.6) : this.idle(e); }
     if (e.roams) return this.roam(e); if (e.den && this.sky !== "snow" && this.snow < .4) { // the snow is melting: the pack goes home
       if (!e.back) { e.back = this.t + 22; e.wind = 0; const f = this.fire(PLAYER) ?? e.den, d = dist(e, f) || 1; e.path = this.route(e, e.x + (e.x - f.x) / d * 40, e.z + (e.z - f.z) / d * 40, 3); } this.walk(e); if (!e.path.length || this.t > e.back) this.remove(e); return;
