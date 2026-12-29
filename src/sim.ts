@@ -43,7 +43,7 @@ export type Ent = {
   order: OrderType; target: number; path: [number, number][]; repath: number; goalX: number; goalZ: number;
   carry: Res | null; amount: number; hasEgg: boolean; work: number;
   cool: number; wind: number; /** Seconds it is still held by the giant snake. */ stuck: number; /** Where a wolf pack hunts. Wolves have no nest. */ den?: { x: number; z: number }; moving: boolean; age: number;
-  species: Species; held: Egg | null; who: number; turn: boolean;
+  species: Species; held: Egg | null; who: number; turn: boolean; /** Which way a building looks, in quarter turns. */ face?: number;
   eggs: Egg[]; mate: number; back: number; girl: boolean; genes: Genes; progress: number; left: number; home: number; variant: number; auto: boolean;
   /** The dinosaur it rides, the tower it stands on or the tent it is in. */ on: number; rider: number; saddle: boolean; pack: Pack | null; /** Goes on hunting until told to stop. */ hunts: boolean; /** You gave an order in a raid, at night or in bad weather, so they stay out until then. */ brave?: number; /** Where you sent them. They stay close to it. */ post?: { x: number; z: number }; /** Chose this work without you, and may change to other work. */ free?: boolean; /** Waits at the fire, because you called everyone. */ meet?: boolean; /** When it left home to raid you. */ raids?: number; /** Runs away until this time. */ scared?: number; /** A wild animal that does not fight until this time, or until someone hurts it. */ calmed?: number; /** Who a shaman is healing. */ mends?: number; /** What a Parasaurolophus carries for others. */ load?: Cost; /** It is running at a raider, and will hit much harder. */ rush?: boolean; /** When it last did that. */ rushed?: number; /** Lives in a herd without a nest, and is peaceful until one of them is hurt. */ roams?: boolean;
 };
@@ -56,6 +56,7 @@ export type Command =
   /** Calls everyone to the fire, or sends them back to what they were doing. */
   | { t: "meet" }
   | { t: "remove"; ids: number[] }
+  | { t: "turn"; ids: number[] }
   /** Scouts search the dark land on their own, and bring home what they find. */
   | { t: "explore"; ids: number[] }
   /** The shaman dances for rain, or for the sun. */
@@ -70,11 +71,13 @@ export type Command =
   | { t: "make"; item: Item }
   /** Puts the nearest free hunter on a dinosaur or a tower, or brings everyone down. */
   | { t: "mount" | "down"; ids: number[] }
-  | { t: "build"; kind: Building; ids: number[]; x: number; z: number; x2?: number; z2?: number; turn?: boolean; /** Wall pieces that were planned one by one. */ spots?: [number, number][] };
+  | { t: "build"; kind: Building; ids: number[]; x: number; z: number; x2?: number; z2?: number; turn?: boolean; face?: number; /** Wall pieces that were planned one by one. */ spots?: [number, number][] };
 
 export const isUnit = (e: Ent) => isPerson(e) || e.kind === "dino" || e.kind === "baby" || e.kind === "child";
 export const isPerson = (e: Ent): e is Ent & { kind: Job } => JOBS.includes(e.kind as Job);
 export const grown = (e: Ent) => isUnit(e) && e.kind !== "baby" && e.kind !== "child";
+/** Buildings you can turn. Gates and walls follow the wall. */
+export const turns = (e: { kind: Kind | Seed }) => e.kind === "hut" || e.kind === "pen" || e.kind === "farm" || e.kind === "tower";
 export const isBuilding = (e: Ent) => e.kind === "fire" || e.kind === "hut" || e.kind === "pen" || e.kind === "farm" || e.kind === "tower" || isWall(e);
 export const isWall = (e: { kind: Kind }) => e.kind === "wall" || e.kind === "gate";
 export const flies = (e: Ent) => e.kind === "dino" && !!DINO[e.species].flies;
@@ -375,12 +378,13 @@ export class Sim {
       const u = mine(c.ids).filter(e => builds(e, c.kind)); if (!u.length) return "Select a gatherer first";
       if (c.kind === "wall") { const put: Ent[] = [], all = (c.spots ?? line(c.x, c.z, c.x2, c.z2)).filter(([x, z]) => this.canBuild("wall", x, z) && (team !== PLAYER || this.knows({ x, z }))); if (!all.length) return "There is no room here"; let no = ""; for (const [x, z] of all) { no = this.pay(team, COST.wall!); if (no) break; const b = this.add("wall", team, x, z, { progress: 0 }); b.hp = 10; put.push(b); } if (!put.length) return no; for (const e of u) this.order(e, "build", put.sort((p, q) => dist(p, e) - dist(q, e))[0]!.id); return no; }
       if (team === PLAYER && !this.knows(c)) return "Explore this place first"; if (!this.canBuild(c.kind, c.x, c.z, c.turn, team)) return "There is no room here";
-      const no = this.pay(team, COST[c.kind]!); if (no) return no; if (c.kind === "gate") for (const [x, z] of gateTiles(c.x, c.z, !!c.turn)) for (const w of this.list(e => e.kind === "wall" && e.x === x && e.z === z)) this.remove(w); const b = this.add(c.kind, team, c.x, c.z, { progress: 0, turn: !!c.turn }); b.hp = 20; for (const e of u) this.order(e, "build", b.id); return "";
+      const no = this.pay(team, COST[c.kind]!); if (no) return no; if (c.kind === "gate") for (const [x, z] of gateTiles(c.x, c.z, !!c.turn)) for (const w of this.list(e => e.kind === "wall" && e.x === x && e.z === z)) this.remove(w); const b = this.add(c.kind, team, c.x, c.z, { progress: 0, turn: !!c.turn, face: c.face || undefined }); b.hp = 20; for (const e of u) this.order(e, "build", b.id); return "";
     }
     if (c.t === "plant") {
       const u = mine(c.ids).filter(e => e.kind === "gatherer" || e.kind === "farmer"); if (!u.length) return "Select a farmer or a gatherer first"; if (this.spare(c.seed, team) < 1) return `You have no ${c.seed} seeds left`; if (team === PLAYER && !this.knows(c)) return "Explore this place first"; if (!this.canPlant(c.x, c.z)) return "There is no room here";
       this.plots.push({ x: c.x, z: c.z, seed: c.seed, team }); for (const e of u) if (e.order !== "plant") { e.back = this.job(e); this.order(e, "plant"); } return "";
     }
+    if (c.t === "turn") { for (const e of c.ids.map(i => this.get(i))) if (e && e.team === team && turns(e)) e.face = ((e.face ?? 0) + 1) % 4 || undefined; return ""; }
     if (c.t === "remove") { let why = ""; for (const e of c.ids.map(i => this.get(i))) { if (!e || e.team !== team || !isBuilding(e) || e.kind === "fire") continue; if (e.eggs.length) { why = "There is an egg in this pen"; continue; } const b = COST[e.kind]!, q = this.res[team]!; for (const k of ["food", "wood", "stone"] as const) q[k] += Math.floor(b[k] / 2); this.events.push({ t: "die", x: e.x, z: e.z, team, kind: e.kind }); this.remove(e); } return why; }
     return "";
   }
