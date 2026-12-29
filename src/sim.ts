@@ -482,7 +482,7 @@ export class Sim {
   private explorer(e: Ent, own?: Ent) {
     if (!own) return this.idle(e); if (e.work > 0) { e.moving = false; e.work += TICK; if (e.work < K.searchTime) return; e.work = 0; e.auto = false; if (this.find(e) || ++e.back >= K.scoutStops) return this.order(e, "return", own.id); }
     if (e.path.length) return this.walk(e); if (e.auto) { e.work = TICK; return; } // it got there
-    let tries = 0; for (let k = 0; k < 120 && tries < 14; k++) { const a = this.rr(0, 6.28), d = this.rr(6, 14 + k * .5), x = e.x + Math.cos(a) * d, z = e.z + Math.sin(a) * d; if (!this.free(x, z) || this.knows({ x, z }) || !this.quiet(x, z, 10) || this.earth.sites(x, z, 13).some(s => s.kind !== "home") || this.rivals().some(t => dist(t, { x, z }) < 14)) continue; tries++; const p = this.route(e, x, z, .5); if (p.length) { e.path = p; e.auto = true; return; } }
+    let tries = 0; for (let k = 0; k < 120 && tries < 14; k++) { const a = this.rr(0, 6.28), d = this.rr(6 + k * .6, 14 + k * 1.6), x = e.x + Math.cos(a) * d, z = e.z + Math.sin(a) * d; if (!this.free(x, z) || this.knows({ x, z }) || !this.quiet(x, z, 10) || this.earth.sites(x, z, 13).some(s => s.kind !== "home") || this.rivals().some(t => dist(t, { x, z }) < 14)) continue; tries++; const p = this.route(e, x, z, .5); if (p.length) { e.path = p; e.auto = true; return; } }
     if (e.back) return this.order(e, "return", own.id); e.hunts = false; if (e.team === PLAYER) this.events.push({ t: "msg", x: e.x, z: e.z, text: `${this.people[e.who]?.name} found no more dark land to explore here` }); this.order(e, "return", own.id);
   }
   /** What a scout finds: food, wood, stone, seeds, hides, bones or even an egg. */
