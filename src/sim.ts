@@ -60,6 +60,8 @@ export type Command =
   | { t: "explore"; ids: number[] }
   /** The shaman dances for rain, or for the sun. */
   | { t: "ritual"; ids: number[] }
+  /** The fire flares up and raiders run away for a moment. */
+  | { t: "spirit"; ids: number[] }
   /** Everyone does their own job: gatherers gather what you need most, farmers farm and hunters hunt. */
   | { t: "work"; ids: number[]; job: Job | "beast" }
   | { t: "job"; ids: number[]; job: Job }
@@ -106,7 +108,7 @@ export class Sim {
   /** Where the player is looking, so that place is awake too. */ eye = { x: HOME, z: HOME, r: 0 }; private look = 0; private hearths: Record<number, number> = {};
   /** The part of the land you know, from corner to corner. */ known = { x0: HOME, z0: HOME, x1: HOME, z1: HOME }; /** Fires and nests: the ground around them is bare. */ bare: { x: number; z: number; fire: boolean; /** When it was left. Grass grows back over it. */ gone?: number }[] = []; tribes: Tribe[] = []; beaten = 0;
   res: Cost[] = [{ food: 120, wood: 90, stone: 0 }];
-  seed: number; wave = 0; nextRaid = K.firstRaid; raider = 0; people: Person[] = []; private luck = [0]; private joined = -1; private slept = -1; /** Children who grew up since the tribe last had a shaman. */ private hope = 0; /** When the next ritual is possible. */ ritualAt = 0; /** The weather a shaman feels coming. */ private omen: Sky | null = null; private warned = false;
+  seed: number; wave = 0; nextRaid = K.firstRaid; raider = 0; people: Person[] = []; private luck = [0]; private joined = -1; private slept = -1; /** Children who grew up since the tribe last had a shaman. */ private hope = 0; /** When the next ritual is possible. All rituals share this. */ ritualAt = 0; /** The fire flares until this time. */ flare = 0; /** The weather a shaman feels coming. */ private omen: Sky | null = null; private warned = false;
   /** Rain and snow go smoothly from 0 to 1, for both tribes at once. */
   sky: Sky = "sun"; skyLeft = 180; rain = 0; snow = 0;
   stats = { hatched: 0, tamed: 0, stolen: 0, lostEggs: 0 };
@@ -322,6 +324,10 @@ export class Sim {
         if (!o) continue; some = true; this.order(e, c.job === "hunter" ? "attack" : "gather", o.id); if (c.job === "hunter") e.hunts = true; if (c.job === "gatherer") e.free = true;
       } return some ? "" : why;
     }
+    if (c.t === "spirit") {
+      const own = this.fire(team), e = mine(c.ids).find(e => e.kind === "shaman"); if (!e || !own) return ""; if (this.t < this.ritualAt) return "The spirits need rest first"; const foes = this.list(o => rival(o) && isUnit(o) && !o.on && dist(o, own) < K.spiritReach); if (!foes.length) return "Wait until raiders are at your fire"; if (dist(e, own) > K.spiritReach) return "The shaman is too far from the fire"; if (this.res[team]!.food < K.ritualFood) return "Not enough food";
+      this.res[team]!.food -= K.ritualFood; this.ritualAt = this.t + K.spiritRest; this.flare = this.t + 1.5; for (const o of foes) { o.scared = this.t + K.spiritTime; o.wind = 0; o.path = []; } this.events.push({ t: "msg", x: own.x, z: own.z, text: "The spirits rise from the fire. The raiders run!" }); return "";
+    }
     if (c.t === "ritual") {
       const e = mine(c.ids).find(e => e.kind === "shaman"); if (!e) return ""; if (this.t < this.ritualAt) return "The spirits need rest first"; if (this.res[team]!.food < K.ritualFood) return "Not enough food"; if (e.order !== "ritual") this.order(e, "ritual"); return "";
     }
@@ -475,6 +481,9 @@ export class Sim {
     if (rival(e) && this.tribeOf(e)?.gone) { this.dropEgg(e); this.walk(e); if (!e.path.length || e.age > e.back) this.remove(e); return; }
     if (e.on) return this.perch(e); if (e.kind === "baby") return this.baby(e, own); if (e.kind === "child") return this.child(e, own);
     if (e.team === WILD) return this.wild(e);
+    if (rival(e) && e.scared) { // runs from the spirit fire, and then goes on with what it was doing
+      if (e.scared < this.t) { e.scared = undefined; e.path = []; } else { const f = this.fire(PLAYER); if (!e.path.length && f) { const a = Math.atan2(e.z - f.z, e.x - f.x); for (const turn of [0, .5, -.5, 1, -1]) { const x = e.x + Math.cos(a + turn) * 7, z = e.z + Math.sin(a + turn) * 7; if (this.free(x, z, e.team) && (e.path = this.route(e, x, z, .5)).length) break; } } this.walk(e); return; }
+    }
     const t = this.get(e.target);
     switch (e.order) {
       case "idle": {
