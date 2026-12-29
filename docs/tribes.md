@@ -8,6 +8,7 @@ Other tribes live all over the map, in random places, and there is always one fa
 - The first raid is a single raider. Each raid after that can bring one more.
 - A war horn sounds when they set off.
 - One raider goes for an egg if you have one. The others go for your fire.
+- When the horn sounds, everyone except hunters goes into the tents, or to the fire if the tents are full. They come out when the raiders are gone. If you give someone an order during the raid, they follow it.
 - Nobody can change jobs from the horn until the raiders are gone, so keep some hunters ready.
 
 A hunter on a tower warns you about 40 seconds before, and says which way they come from. A tamed Parasaurolophus hears them about 25 seconds before.
