@@ -63,4 +63,4 @@ Children are born on their own. It can only happen when all of this is true:
 
 Even then it is a matter of luck, and a couple has at most one child a night. If nobody in your tribe could ever have children together, someone young from another tribe may join you.
 
-A child grows up in 25 seconds and starts as a gatherer or a hunter, whichever you have fewer of. The Family button shows who is related to whom.
+A child grows up in 25 seconds and starts as a gatherer or a hunter, whichever you have fewer of. The Family button shows the family tree. Choose someone there to see their parents, partner, children and siblings, and press Find to go to them.
