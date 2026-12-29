@@ -24,8 +24,8 @@ export function bagPanel(sim: Sim, plant: (k: Seed) => void, make: (k: Item) => 
   if (!h.hide && !h.bone && !sim.hunted) box.append(el("p", "Hunt wild dinosaurs to get hides and bones. Your hunters bring them home."));
   if (sim.trophies.length) { head("Trophies"); for (const k of sim.trophies) row(k, k === "rex" ? "T. rex skull" : "Titanoboa skin", "", k === "rex" ? "Your whole tribe hits 10% harder" : "Your whole tribe takes 10% less damage"); }
   const tree = sim.spare("tree", PLAYER), berry = sim.spare("berry", PLAYER); head("Plant");
-  row("treeSeed", "Tree seeds", `x ${tree}`, tree ? `Ready to cut after about ${K.treeGrow} seconds` : `Cut down a tree to get ${K.seedsPerTree}`, tree ? () => plant("tree") : undefined);
-  row("berrySeed", "Berry seeds", `x ${berry}`, berry ? "Grows into a bush that keeps giving food" : `You get 1 for every ${K.berriesPerSeed} berries`, berry ? () => plant("berry") : undefined);
+  row("treeSeed", "Tree seeds", `x ${tree}`, tree ? `Ready to cut after about ${Math.round(K.treeGrow / 60)} minutes` : `Cut down a tree to get ${K.seedsPerTree}`, tree ? () => plant("tree") : undefined);
+  row("berrySeed", "Berry seeds", `x ${berry}`, berry ? `Full of berries after about ${Math.round(K.berryGrow / 60)} minutes` : `You get 1 for every ${K.berriesPerSeed} berries`, berry ? () => plant("berry") : undefined);
   const eggs = sim.list(e => e.team === PLAYER && e.eggs.length > 0).flatMap(e => e.eggs.map(g => ({ g, at: e.kind === "pen" ? "In the pen" : "By the fire" }))); head("Eggs");
   for (const { g, at } of eggs.sort((a, b) => a.g.left - b.g.left).slice(0, 8)) row("oneEgg", `${DINO[g.species].name} egg`, "", `${at}. Hatches in about ${Math.ceil(g.left)} seconds`);
   if (!eggs.length) row("oneEgg", "Eggs", "x 0", "Steal one from a nest, or let two adults have one"); return box;
