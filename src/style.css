@@ -27,6 +27,10 @@ button:focus-visible{outline:3px solid transparent;z-index:1;filter:brightness(1
 .res i{font-style:normal}
 .res b{font:28px/1 "Jersey 15",monospace;color:var(--bone);min-width:2.2ch}
 #goal{font:22px/1.15 "Jersey 15",monospace;color:var(--bone);position:absolute;left:max(8px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 64px);max-width:min(410px,70vw);text-align:left;display:flex;gap:12px;align-items:center;border-width:12px 16px;border-image-width:16px;padding:0}
+#crew{position:absolute;left:max(8px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 150px);display:grid;gap:3px}#crew[hidden]{display:none}
+#crew button{display:flex;align-items:center;gap:7px;min-height:44px;min-width:64px;padding:0 6px 0 0;border-width:8px;border-image-source:url("../art/ui/panel.png");color:var(--bone)}
+#crew i{font-style:normal;font-size:20px;color:#cdb68c}#crew [aria-pressed=true] i{color:var(--bone)}#crew .ico{flex:none}#crew b{font-weight:400;font-size:24px}#crew kbd{position:static;width:9px;font-size:17px;color:#b59a70}#crew [aria-pressed=true]{border-image-source:url("../art/ui/main-down.png")}#crew [aria-pressed=true] kbd{color:var(--bone)}#crew .away{opacity:.6}
+#who button{white-space:pre;pointer-events:auto;display:flex;align-items:center;gap:6px;min-height:36px;border:0;padding:0 4px;background:none;color:inherit;font:inherit;box-shadow:0 3px 0 -1px #6a5140}#who button:hover{color:#ffe9a8;box-shadow:0 3px 0 -1px #f08a2c}
 #log{position:absolute;left:50%;top:150px;transform:translateX(-50%);display:grid;gap:4px;justify-items:center;pointer-events:none;width:min(480px,90vw)}
 #log p{margin:0;text-wrap:balance;text-align:center;border-width:12px 18px;border-image-width:16px}
 #log .bad{border-image-source:url("../art/ui/main.png")}
@@ -76,6 +80,7 @@ body{font-size:20px}
 #turnBtn,#groupBtn{bottom:auto;top:calc(100% + 20px)}
 #log{top:276px}
 #bar{right:max(8px,env(safe-area-inset-right));max-width:none}
+#crew{top:212px;gap:1px}#crew i{display:none}#crew button{min-width:64px;gap:5px}
 #acts{gap:0}
 #acts button{flex:1 1 0;min-width:0;width:auto;border-width:8px 4px 10px;font-size:19px;gap:2px;letter-spacing:-.3px}#acts .back{flex:0 0 36px}#acts .name{line-height:.95;text-align:center}
 #acts button small,#acts button .note{font-size:16px;letter-spacing:-.5px}#acts small{gap:2px!important;font-size:16px!important;letter-spacing:-.5px}#acts small span{gap:0!important}#acts small .ico{width:11px!important;height:10px!important}
