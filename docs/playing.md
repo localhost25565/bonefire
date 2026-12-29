@@ -33,6 +33,7 @@ With nobody selected you see **Build**, **Bag** and, with two tamed dinosaurs of
 | Egg | Z | Two of a kind | Two tamed dinosaurs lay an egg in a pen |
 | Gather | N | Gatherers | They gather what you have least of |
 | Farm | N | Farmers | They work on a farm |
+| Fish | N | Fishers | They go to the closest water you have seen |
 | Hunt | N | Hunters | They hunt the closest prey you can see, and go on |
 | Explore | N | Scouts | They explore until you tell them to stop |
 | Call rain or Call sun, Spirit fire, Calm | N for the first | A shaman | The [rituals](people.md#the-shaman) |

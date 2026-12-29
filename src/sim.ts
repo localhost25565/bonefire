@@ -10,10 +10,10 @@ export { SIZE, CH, type Land };
 export type Sky = "sun" | "rain" | "snow";
 export const TICK = 1 / 20;
 export type Res = "food" | "wood" | "stone";
-export type Kind = "gatherer" | "hunter" | "farmer" | "scout" | "shaman" | "dino" | "baby" | "child" | "tree" | "berry" | "rock" | "fire" | "hut" | "pen" | "wall" | "gate" | "farm" | "tower" | "carcass" | "nest" | "egg";
+export type Kind = "gatherer" | "hunter" | "farmer" | "scout" | "fisher" | "shaman" | "dino" | "baby" | "child" | "tree" | "berry" | "rock" | "fire" | "hut" | "pen" | "wall" | "gate" | "farm" | "tower" | "carcass" | "nest" | "egg";
 /** What a grown person does. Anyone can do any of these, and can change at any time. */
-export type Job = "gatherer" | "hunter" | "farmer" | "scout" | "shaman";
-export const JOBS: Job[] = ["gatherer", "hunter", "farmer", "scout", "shaman"];
+export type Job = "gatherer" | "hunter" | "farmer" | "scout" | "fisher" | "shaman";
+export const JOBS: Job[] = ["gatherer", "hunter", "farmer", "scout", "fisher", "shaman"];
 /** Jobs you can choose. Nobody can choose to be a shaman: some children grow up as one. */
 export const CHOICES = JOBS.filter(j => j !== "shaman");
 export type { Species, Item };
@@ -32,7 +32,7 @@ export type Seed = "tree" | "berry";
 export type Plot = { x: number; z: number; seed: Seed; team: number };
 /** Hides and bones from a hunt, and the head or skin of a giant. */
 export type Pack = { hide: number; bone: number; trophy?: Species; /** Seeds a scout found. */ tree?: number; berry?: number };
-type OrderType = "ritual" | "haul" | "hide" | "explore" | "ride" | "guard" | "plant" | "idle" | "move" | "gather" | "return" | "attack" | "steal" | "tame" | "build" | "family" | "breed";
+type OrderType = "fish" | "ritual" | "haul" | "hide" | "explore" | "ride" | "guard" | "plant" | "idle" | "move" | "gather" | "return" | "attack" | "steal" | "tame" | "build" | "family" | "breed";
 /** What a dinosaur passes on: 1 is normal, and tint goes from ash (-1) to rust (1). */
 export type Genes = { size: number; quick: number; tint: number };
 export type Egg = { left: number; species: Species; genes?: Genes };
@@ -45,7 +45,7 @@ export type Ent = {
   cool: number; wind: number; /** Seconds it is still held by the giant snake. */ stuck: number; /** Where a wolf pack hunts. Wolves have no nest. */ den?: { x: number; z: number }; moving: boolean; age: number;
   species: Species; held: Egg | null; who: number; turn: boolean; /** Which way a building looks, in quarter turns. */ face?: number;
   eggs: Egg[]; mate: number; back: number; girl: boolean; genes: Genes; progress: number; left: number; home: number; variant: number; auto: boolean;
-  /** The dinosaur it rides, the tower it stands on or the tent it is in. */ on: number; rider: number; saddle: boolean; pack: Pack | null; /** Goes on hunting until told to stop. */ hunts: boolean; /** You gave an order in a raid, at night or in bad weather, so they stay out until then. */ brave?: number; /** Where you sent them. They stay close to it. */ post?: { x: number; z: number }; /** Chose this work without you, and may change to other work. */ free?: boolean; /** Waits at the fire, because you called everyone. */ meet?: boolean; /** When it left home to raid you. */ raids?: number; /** Runs away until this time. */ scared?: number; /** A wild animal that does not fight until this time, or until someone hurts it. */ calmed?: number; /** Who a shaman is healing. */ mends?: number; /** What a Parasaurolophus carries for others. */ load?: Cost; /** It is running at a raider, and will hit much harder. */ rush?: boolean; /** When it last did that. */ rushed?: number; /** Lives in a herd without a nest, and is peaceful until one of them is hurt. */ roams?: boolean;
+  /** The dinosaur it rides, the tower it stands on or the tent it is in. */ on: number; rider: number; saddle: boolean; pack: Pack | null; /** Goes on hunting until told to stop. */ hunts: boolean; /** You gave an order in a raid, at night or in bad weather, so they stay out until then. */ brave?: number; /** Where you sent them. They stay close to it. */ post?: { x: number; z: number }; /** Chose this work without you, and may change to other work. */ free?: boolean; /** Where a fisher stands, and the water next to it. */ bank?: { x: number; z: number; wx: number; wz: number }; /** Waits at the fire, because you called everyone. */ meet?: boolean; /** When it left home to raid you. */ raids?: number; /** Runs away until this time. */ scared?: number; /** A wild animal that does not fight until this time, or until someone hurts it. */ calmed?: number; /** Who a shaman is healing. */ mends?: number; /** What a Parasaurolophus carries for others. */ load?: Cost; /** It is running at a raider, and will hit much harder. */ rush?: boolean; /** When it last did that. */ rushed?: number; /** Lives in a herd without a nest, and is peaceful until one of them is hurt. */ roams?: boolean;
 };
 export type Event = { t: "hit" | "die" | "hatch" | "tame" | "grow" | "steal" | "save" | "raid" | "built" | "msg" | "throw" | "gain" | "born" | "hold" | "sky" | "seed" | "plant" | "made" | "stuff" | "mount" | "beat"; seed?: Seed; /** How high a spear starts. */ h?: number; x: number; z: number; text?: string; team?: number; x2?: number; z2?: number; kind?: Kind; by?: Kind; res?: "food" | "wood" | "stone"; n?: number; species?: Species; who?: number };
 export type Command =
@@ -57,6 +57,8 @@ export type Command =
   | { t: "meet" }
   | { t: "remove"; ids: number[] }
   | { t: "turn"; ids: number[] }
+  /** Fishers go to the water closest to this place. */
+  | { t: "fish"; ids: number[]; x: number; z: number }
   /** Scouts search the dark land on their own, and bring home what they find. */
   | { t: "explore"; ids: number[] }
   /** The shaman dances for rain, or for the sun. */
@@ -89,7 +91,7 @@ export const radius = (e: Ent) => e.kind === "dino" ? DINO[e.species].r * e.gene
 export function line(x: number, z: number, x2 = x, z2 = z): [number, number][] { const a = Math.floor(x), b = Math.floor(z), n = Math.min(SIZE, Math.max(Math.abs(Math.floor(x2) - a), Math.abs(Math.floor(z2) - b))), o: [number, number][] = []; for (let i = 0; i <= n; i++) o.push([Math.round(a + (Math.floor(x2) - a) * (n ? i / n : 0)) + .5, Math.round(b + (Math.floor(z2) - b) * (n ? i / n : 0)) + .5]); return o; }
 export const gateTiles = (x: number, z: number, turn: boolean): [number, number][] => [-1, 0, 1].map(i => turn ? [x, z + i] : [x + i, z]);
 const NAMES = [["Brog", "Tarn", "Oruk", "Dak", "Kesh", "Garo", "Ruk", "Toma", "Varg", "Jorr", "Enok", "Grom", "Haku", "Udo", "Bram", "Orso", "Kano", "Miro"], ["Asha", "Ula", "Neka", "Rua", "Oona", "Tala", "Sura", "Yara", "Mika", "Enna", "Kaya", "Lura", "Zina", "Orla", "Wena", "Isha", "Nuri", "Shani"]] as const;
-export const RADIUS: Record<Kind, number> = { gatherer: .4, hunter: .4, farmer: .4, scout: .4, shaman: .4, dino: .7, baby: .3, child: .3, tree: .6, berry: .7, rock: .9, fire: 1.1, hut: 1.9, pen: 2.2, wall: .5, gate: .9, farm: 1.8, tower: 1.2, carcass: .5, nest: .9, egg: .3 };
+export const RADIUS: Record<Kind, number> = { gatherer: .4, hunter: .4, farmer: .4, scout: .4, fisher: .4, shaman: .4, dino: .7, baby: .3, child: .3, tree: .6, berry: .7, rock: .9, fire: 1.1, hut: 1.9, pen: 2.2, wall: .5, gate: .9, farm: 1.8, tower: 1.2, carcass: .5, nest: .9, egg: .3 };
 const GIVES: Partial<Record<Kind, Res>> = { tree: "wood", berry: "food", rock: "stone", farm: "food", carcass: "food" };
 /** Meat is for people. The rest depends on who is asked. */
 const BRED: Species[] = ["trike", "galli", "para", "anky", "theri", "ptera"];
@@ -226,7 +228,7 @@ export class Sim {
   private match(a: Ent, b: Ent) { return this.people[a.who]?.gen === this.people[b.who]?.gen && !this.related(a.who, b.who); }
 
   add(kind: Kind, team: number, x: number, z: number, more: Partial<Ent> = {}): Ent {
-    const hp = ({ gatherer: K.gathererHp, hunter: K.hunterHp, farmer: K.gathererHp, scout: K.scoutHp, shaman: K.gathererHp, dino: DINO[more.species ?? "raptor"].hp, baby: 30, child: 30, fire: 420, hut: 200, pen: 160, wall: 150, gate: 240, farm: 90, tower: 220 } as Record<string, number>)[kind] ?? 1;
+    const hp = ({ gatherer: K.gathererHp, hunter: K.hunterHp, farmer: K.gathererHp, scout: K.scoutHp, fisher: K.gathererHp, shaman: K.gathererHp, dino: DINO[more.species ?? "raptor"].hp, baby: 30, child: 30, fire: 420, hut: 200, pen: 160, wall: 150, gate: 240, farm: 90, tower: 220 } as Record<string, number>)[kind] ?? 1;
     const e: Ent = { ...blank(kind, team, x, z), id: this.next++, hp, max: hp, dir: this.rand() * 6.28, left: kind === "tree" ? 60 : kind === "berry" ? 120 : kind === "rock" ? 160 : 0, variant: this.rand() * 1000 | 0, ...more };
     if (kind === "fire") this.hearths[team] = e.id; if (kind === "fire" || kind === "nest") this.bare.push({ x, z, fire: kind === "fire" }); this.ents.set(e.id, e); this.block(e, true); return e;
   }
@@ -325,6 +327,7 @@ export class Sim {
       for (const e of mine(c.ids)) { if (c.job === "beast") { if (e.kind === "dino" && DINO[e.species].work && !e.hasEgg) { some = true; if (e.amount) this.order(e, "return", own.id); else this.idle(e); e.post = undefined; e.work = K.idleWork + 1; } continue; } if (e.kind !== c.job) continue; let o: Ent | undefined;
         if (c.job === "hunter") { o = this.nearest(e, 60, o => o.kind === "dino" && o.team === WILD && !!DINO[o.species].prey && this.knows(o)); if (!o) why = "No prey in sight. Send a scout to find some"; }
         else if (c.job === "farmer") { const farms = this.list(o => o.kind === "farm" && o.team === team).sort((a, b) => dist(a, e) - dist(b, e)), busy = (f: Ent) => this.list(q => q !== e && q.team === team && (q.order === "gather" || q.order === "return") && (q.target === f.id || q.home === f.id)).length; o = farms.filter(f => f.progress >= 1).sort((a, b) => busy(a) - busy(b))[0]; const site = farms.find(f => f.progress < 1); if (!o && site) { this.order(e, "build", site.id); some = true; continue; } if (!o) why = "Build a farm first"; }
+        else if (c.job === "fisher") { e.bank = undefined; if (this.toWater(e, own)) some = true; else why = "No safe water in sight. Send a scout to find a river"; continue; }
         else { o = this.chore(e, own); if (!o) why = "Nothing safe to gather near your fire"; }
         if (!o) continue; some = true; this.order(e, c.job === "hunter" ? "attack" : "gather", o.id); if (c.job === "hunter") e.hunts = true; if (c.job === "gatherer") e.free = true;
       } return some ? "" : why;
@@ -347,6 +350,7 @@ export class Sim {
         const h = this.list(e => e.team === team && e.kind === "hunter" && (!e.on || e.order === "hide") && !e.hasEgg && !["family", "ride", "guard"].includes(e.order)).sort((a, b) => dist(a, t) - dist(b, t))[0]; if (!h) { why = "You need a free hunter"; continue; } this.order(h, beast ? "ride" : "guard", t.id);
       } return why;
     }
+    if (c.t === "fish") { let why = "", some = false; for (const e of mine(c.ids)) if (e.kind === "fisher") { e.bank = undefined; if (this.toWater(e, c, 10)) some = true; else why = "Nobody can fish there"; } return some ? "" : why; }
     if (c.t === "move" || c.t === "act") for (const e of mine(c.ids)) e.hunts = false;
     if (c.t === "move") { const u = mine(c.ids), n = Math.ceil(Math.sqrt(u.length)); u.forEach((e, i) => { let x = c.x + (i % n - (n - 1) / 2) * 1.2, z = c.z + (((i / n) | 0) - (n - 1) / 2) * 1.2; if (!this.free(x, z, -9, swims(e))) { x = c.x; z = c.z; } this.order(e, "move", 0, x, z); if (team === PLAYER) e.post = { x, z }; }); return ""; }
     if (c.t === "act") {
@@ -515,12 +519,18 @@ export class Sim {
         const meat = t.kind === "carcass", q = Math.min(t.left, TICK * this.skill(e) * (e.kind === "farmer" && !meat ? K.farmerSpeed : 1) * (e.kind === "dino" ? 2.2 : this.made[e.team]?.tools ? 1.25 : 1) * (meat ? K.meatSpeed : k === "food" ? K.gatherFood : k === "wood" ? K.gatherWood : K.gatherStone)); e.work += TICK; e.amount += q; t.left -= q; if (meat) t.age = 0; if (meat && t.pack && (t.left <= 0 || e.amount >= K.meatCarry)) { e.pack = { hide: (e.pack?.hide ?? 0) + t.pack.hide, bone: (e.pack?.bone ?? 0) + t.pack.bone, trophy: t.pack.trophy ?? e.pack?.trophy }; t.pack = null; } if (t.left <= 0 && t.kind !== "farm") { if (t.kind === "tree") this.seeds(e.team, "tree", K.seedsPerTree, t); this.remove(t); } /* used up is gone for good: only farms go on, and what you plant */ if (t.kind === "berry") { const n = this.picked[e.team]! + q; this.picked[e.team] = n % K.berriesPerSeed; if (n >= K.berriesPerSeed) this.seeds(e.team, "berry", 1, t); }
         if (e.amount >= (meat ? K.meatCarry : K.carry * (e.kind === "dino" ? 3 : 1)) && own) { const id = t.id; this.order(e, "return", own.id); e.home = id; } return;
       }
+      case "fish": {
+        const b = e.bank; if (!own || !b) return this.idle(e);
+        if (dist(e, b) > .8) { e.repath -= TICK; if (!e.path.length && e.repath <= 0) { e.path = this.route(e, b.x, b.z, .4); e.repath = 2; if (!e.path.length) { e.bank = undefined; return this.idle(e); } } this.walk(e); return; }
+        e.path = []; e.moving = false; e.dir = Math.atan2(b.wz - e.z, b.wx - e.x); if (e.carry !== "food") { e.carry = "food"; e.amount = 0; }
+        e.work += TICK; e.amount += TICK * K.fishFood * this.skill(e) * (this.made[e.team]?.tools ? 1.25 : 1); if (e.amount >= K.fishCarry) this.order(e, "return", own.id); return;
+      }
       case "return": {
         if (!own) return this.idle(e); if (!this.approach(e, own, 2.5)) return;
         if (e.hasEgg) { e.hasEgg = false; own.eggs.push({ ...e.held!, left: K.hatchTime }); if (e.team === PLAYER) this.stats.stolen++; this.events.push({ t: "save", x: own.x, z: own.z, team: e.team, text: e.team === PLAYER ? `${DINO[e.held!.species].name} egg safe by the fire` : undefined }); }
         if (e.pack) { const p = e.pack, q = this.stuff[e.team]!; e.pack = null; q.hide += p.hide; q.bone += p.bone; if (e.team === PLAYER && e.kind !== "scout") this.hunted++; if (p.tree) this.seeds(e.team, "tree", p.tree, own); if (p.berry) this.seeds(e.team, "berry", p.berry, own); for (const [n, w] of [[p.hide, "hide"], [p.bone, "bone"]] as const) if (n) this.events.push({ t: "stuff", x: own.x, z: own.z, team: e.team, n, text: undefined, res: w === "hide" ? "food" : "stone", who: w === "hide" ? 0 : 1 }); if (p.trophy && e.team === PLAYER && !this.trophies.includes(p.trophy)) { this.trophies.push(p.trophy); this.events.push({ t: "made", x: own.x, z: own.z, team: PLAYER, text: p.trophy === "rex" ? "T. rex trophy: your whole tribe hits 10% harder" : "Titanoboa trophy: your whole tribe takes 10% less damage" }); } }
         if (e.kind === "hunter") { if (e.carry) { this.res[e.team]![e.carry] += Math.round(e.amount); this.events.push({ t: "gain", x: own.x, z: own.z, team: e.team, res: e.carry, n: Math.round(e.amount) }); e.amount = 0; e.carry = null; } const c = this.get(e.home); e.home = 0; if (c?.kind === "carcass") return this.order(e, "gather", c.id); if (e.hunts) { const n = this.nearest(e, 24, o => o.kind === "dino" && o.team === WILD && !!DINO[o.species].prey); if (n) return this.order(e, "attack", n.id); e.hunts = false; } return this.idle(e); }
-        if (e.carry) { this.res[e.team]![e.carry] += Math.round(e.amount); this.events.push({ t: "gain", x: own.x, z: own.z, team: e.team, res: e.carry, n: Math.round(e.amount) }); e.amount = 0; const back = e.home; e.home = 0; if (e.free && e.kind === "dino" && e.species === "para" && this.helpers(own).length > 1) return this.order(e, "haul"); if (e.free) { const o = this.chore(e, own); if (o) return this.order(e, "gather", o.id); } if (back && gives(e, e.carry)) { const c = e.carry; this.order(e, "gather", back); e.carry = c; return; } } if (e.kind === "scout" && e.hunts) { e.back = 0; return this.order(e, "explore"); } return this.idle(e);
+        if (e.carry) { this.res[e.team]![e.carry] += Math.round(e.amount); this.events.push({ t: "gain", x: own.x, z: own.z, team: e.team, res: e.carry, n: Math.round(e.amount) }); e.amount = 0; const back = e.home; e.home = 0; if (e.free && e.kind === "dino" && e.species === "para" && this.helpers(own).length > 1) return this.order(e, "haul"); if (e.free) { const o = this.chore(e, own); if (o) return this.order(e, "gather", o.id); } if (back && gives(e, e.carry)) { const c = e.carry; this.order(e, "gather", back); e.carry = c; return; } } if (e.kind === "scout" && e.hunts) { e.back = 0; return this.order(e, "explore"); } if (e.kind === "fisher" && e.hunts && this.toWater(e, own)) return; return this.idle(e);
       }
       case "hide": { // into a tent with room, or else to the fire
         const bed = t?.kind === "hut" && t.progress >= 1 && this.crew(t).length < K.perTent ? t : this.bed(e), to = bed ?? own, foe = this.threat(e, 10); if (!to) return this.idle(e); e.target = to.id;
@@ -599,7 +609,7 @@ export class Sim {
     return false;
   }
   /** People who gather too far from the fire. */
-  private helpers(own: Ent) { return this.list(o => o.team === own.team && isPerson(o) && o.kind !== "hunter" && !o.pack && (o.order === "gather" || (o.order === "return" && !!o.carry && !o.hasEgg)) && dist(o, own) > K.haulFrom); }
+  private helpers(own: Ent) { return this.list(o => o.team === own.team && isPerson(o) && o.kind !== "hunter" && !o.pack && (o.order === "gather" || o.order === "fish" || (o.order === "return" && !!o.carry && !o.hasEgg)) && dist(o, own) > K.haulFrom); }
   /** Walks with the gatherers and takes what they have, so they can go on. When it is full, or they are done, it goes home. */
   private haul(e: Ent, own?: Ent) {
     if (!own) return this.idle(e); const l = e.load ?? { food: 0, wood: 0, stone: 0 }, full = () => l.food + l.wood + l.stone, all = this.helpers(own); if (full() > K.haul - 6 || !all.length) e.work = 1;
@@ -607,7 +617,7 @@ export class Sim {
       if (!full()) { e.load = undefined; return this.idle(e); } if (!this.approach(e, own, 2.8)) return;
       let i = 0; for (const k of ["food", "wood", "stone"] as const) if (l[k] >= 1) { this.res[e.team]![k] += Math.round(l[k]); this.events.push({ t: "gain", x: own.x + i++ * .9, z: own.z, team: e.team, res: k, n: Math.round(l[k]) }); } e.load = undefined; e.work = 0; if (!all.length) this.idle(e); return;
     }
-    for (const o of all) if (o.carry && o.amount >= K.carry * .6 && dist(o, e) < 5) { l[o.carry] += o.amount; o.amount = 0; e.load = l; if (o.order === "return" && o.home) { const c = o.carry; this.order(o, "gather", o.home); o.carry = c; } }
+    for (const o of all) if (o.carry && o.amount >= K.carry * .6 && dist(o, e) < 5) { l[o.carry] += o.amount; o.amount = 0; e.load = l; if (o.order === "return" && o.kind === "fisher" && o.bank) this.order(o, "fish"); else if (o.order === "return" && o.home) { const c = o.carry; this.order(o, "gather", o.home); o.carry = c; } }
     const next = this.get(e.target), to = next && all.includes(next) && next.amount > 1 ? next : all.sort((a, b) => b.amount - a.amount || dist(a, e) - dist(b, e))[0]; if (to) { e.target = to.id; this.approach(e, to, 3.2); }
   }
   /** Raiders cannot walk past an Ankylosaurus: they have to fight it first. */
@@ -616,12 +626,21 @@ export class Sim {
   private leisure(e: Ent, own?: Ent) {
     if (!own) return; if (e.kind === "shaman" && !e.meet && this.heal(e, own)) return; if (e.kind === "dino" && !e.post && !e.rider && this.duty(e, own)) return; if (e.meet) { if (e.post && dist(e, e.post) > 1.5 && !e.path.length && this.rand() < TICK) e.path = this.route(e, e.post.x, e.post.z, .5); this.walk(e); if (!e.moving) e.dir = Math.atan2(own.z - e.z, own.x - e.x); return; } // everyone looks at the fire
     e.work += TICK; if (e.path.length) this.walk(e); const at = e.post ?? own, slow = this.rand() < TICK; // about once a second
-    if (slow && e.kind !== "shaman" && e.work > (e.post ? 3 : 1) * K.idleWork) { if (e.kind === "scout") { if (!e.post) { e.hunts = true; e.back = 0; return this.order(e, "explore"); } } else { const o = this.chore(e, own); if (o) { e.free = true; return this.order(e, "gather", o.id); } } }
+    if (slow && e.kind !== "shaman" && e.work > (e.post ? 3 : 1) * K.idleWork) { if (e.kind === "scout") { if (!e.post) { e.hunts = true; e.back = 0; return this.order(e, "explore"); } } else if (e.kind === "fisher") { if (!e.post && this.toWater(e, own)) return; } else { const o = this.chore(e, own); if (o) { e.free = true; return this.order(e, "gather", o.id); } } }
     if (e.path.length || this.rand() > TICK * .3) return; const a = this.rr(0, 6.28), r = e.post ? this.rr(.5, 2.5) : this.rr(3, 8.5), x = at.x + Math.cos(a) * r, z = at.z + Math.sin(a) * r; if (this.free(x, z, e.team)) e.path = this.route(e, x, z, .5);
+  }
+  /** Sends a fisher to a dry place next to water: the one from before, or else the closest one to "at" that is safe, that you have seen, and where nobody fishes yet. */
+  private toWater(e: Ent, at: { x: number; z: number }, far = K.fishFar): boolean {
+    if (!e.bank) {
+      const others = this.list(o => o !== e && o.kind === "fisher" && !!o.bank && (o.order === "fish" || o.hunts)).map(o => o.bank!), all: NonNullable<Ent["bank"]>[] = [], X = Math.floor(at.x), Z = Math.floor(at.z);
+      for (let j = Z - far; j <= Z + far; j++) for (let i = X - far; i <= X + far; i++) { const b = { x: i + .5, z: j + .5, wx: 0, wz: 0 }; if (dist(b, at) > far || !this.knows(b) || !this.free(b.x, b.z)) continue; for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (this.knows({ x: b.x + a, z: b.z + c }) && this.tile(i + a, j + c) === 1) { b.wx = b.x + a; b.wz = b.z + c; } if (b.wx) all.push(b); }
+      e.bank = all.filter(b => others.every(o => dist(o, b) > 2.2)).sort((a, b) => dist(a, at) - dist(b, at)).filter((_, i) => i % 4 === 0).slice(0, 12).find(b => { if (!this.quiet(b.x, b.z, K.guardSight + 3)) return false; const p = this.route(e, b.x, b.z, .4).at(-1); return dist(e, b) < 1 || (!!p && (dist(e, b) > 100 || Math.hypot(p[0] - b.x, p[1] - b.z) < 1.2)); });
+    }
+    if (!e.bank) return false; this.order(e, "fish"); e.hunts = true; return true;
   }
   /** Something useful to do near the fire: whatever the tribe has least of and nobody is working on yet. */
   private chore(e: Ent, own: Ent) {
-    const beast = e.kind === "dino", kinds: Res[] = e.kind === "hunter" ? ["food"] : beast ? DINO[e.species].gives ? [DINO[e.species].gives!] : [] : e.kind === "farmer" ? ["food"] : ["food", "wood", "stone"]; if (!kinds.length) return; const busy = this.list(o => o.team === e.team && (o.order === "gather" || o.order === "return")), near = this.list(o => ripe(o, e.team) && o.left >= 1 && can(e, o) && (o.kind === "carcass") === (e.kind === "hunter") && dist(o, own) < 24 && this.knows(o) && this.quiet(o.x, o.z, K.guardSight + 2));
+    const beast = e.kind === "dino", kinds: Res[] = e.kind === "hunter" ? ["food"] : beast ? DINO[e.species].gives ? [DINO[e.species].gives!] : [] : e.kind === "farmer" ? ["food"] : e.kind === "fisher" ? [] : ["food", "wood", "stone"]; if (!kinds.length) return; const busy = this.list(o => o.team === e.team && (o.order === "gather" || o.order === "return")), near = this.list(o => ripe(o, e.team) && o.left >= 1 && can(e, o) && (o.kind === "carcass") === (e.kind === "hunter") && dist(o, own) < 24 && this.knows(o) && this.quiet(o.x, o.z, K.guardSight + 2));
     const need = (k: Res) => this.res[e.team]![k] + 40 * busy.filter(o => o.carry === k || GIVES[this.get(o.target)?.kind ?? "fire"] === k).length; for (const k of kinds.sort((a, b) => need(a) - need(b))) { const o = near.filter(o => GIVES[o.kind] === k).sort((a, b) => dist(a, e) - dist(b, e))[0]; if (o) return o; }
   }
   /** From the horn until the raiders are dead, back home or gone. Also when another tribe's fighters are in your camp. */
@@ -634,7 +653,7 @@ export class Sim {
   private lovers() {
     if (this.night < .5 || this.rand() > K.childChance * .4) return; const own = this.fire(PLAYER), tents = this.list(e => e.team === PLAYER && e.kind === "hut" && e.progress >= 1), now = Math.floor(this.t / K.dayLength + .12); if (!own || !tents.length || this.pop(PLAYER) >= this.cap(PLAYER) || this.res[PLAYER]!.food < COST.child!.food) return;
     const kids = (a: Ent, b?: Ent) => this.people.filter(p => (p.mum === a.who || p.dad === a.who) && (!b || p.mum === b.who || p.dad === b.who)).length, all = this.list(e => e.team === PLAYER && isPerson(e) && !!this.people[e.who]), fits = (a: Ent, b: Ent) => this.match(a, b) && kids(a, b) < 4, by = (a: Ent, b: Ent) => kids(a) - kids(b);
-    const free = all.filter(e => e.hp > e.max * .7 && !e.hasEgg && !e.meet && this.people[e.who]!.night !== now && dist(e, own) < 40 && ["idle", "gather", "return", "hide"].includes(e.order) && !this.threat(e, 12)), men = free.filter(e => !e.girl).sort(by);
+    const free = all.filter(e => e.hp > e.max * .7 && !e.hasEgg && !e.meet && this.people[e.who]!.night !== now && dist(e, own) < 40 && ["idle", "gather", "fish", "return", "hide"].includes(e.order) && !this.threat(e, 12)), men = free.filter(e => !e.girl).sort(by);
     for (const a of free.filter(e => e.girl).sort(by)) { const b = men.find(m => fits(a, m)); if (!b) continue; this.people[a.who]!.night = this.people[b.who]!.night = now; return this.pair(a, b, "family", tents.sort((p, q) => dist(p, a) - dist(q, a))[0]!); }
     if (this.joined === now || all.some(a => a.girl && all.some(b => !b.girl && fits(a, b)))) return; this.joined = now; this.pay(PLAYER, COST.child!); this.birth(PLAYER, tents[0]!.x, tents[0]!.z + RADIUS.hut + .5); // nobody here can have children: someone from another tribe joins, so the tribe can go on
   }
@@ -651,16 +670,16 @@ export class Sim {
   /** In a raid, everyone who does not hunt hides, unless you give them an order. */
   private hides(e: Ent) { return this.#alarm && e.team === PLAYER && e.kind !== "hunter" && !(e.brave && e.brave > this.t); }
   /** From the horn until the raiders are gone: into the tents, or to the fire if they are full. A scout far away is safer there. */
-  private alarm() { this.#alarm = this.raided; const own = this.fire(PLAYER); if (!own || !this.#alarm) return; for (const e of this.list(e => e.team === PLAYER && isPerson(e) && !e.on && !e.hasEgg && this.hides(e) && ["idle", "gather", "return", "build", "plant", "family", "move", "explore"].includes(e.order) && (e.order !== "explore" || dist(e, own) < 45))) { const back = this.job(e); this.order(e, "hide"); e.back = back; } }
+  private alarm() { this.#alarm = this.raided; const own = this.fire(PLAYER); if (!own || !this.#alarm) return; for (const e of this.list(e => e.team === PLAYER && isPerson(e) && !e.on && !e.hasEgg && this.hides(e) && ["idle", "gather", "fish", "return", "build", "plant", "family", "move", "explore"].includes(e.order) && (e.order !== "explore" || dist(e, own) < 45))) { const back = this.job(e); this.order(e, "hide"); e.back = back; } }
   /** Is it raining or snowing hard enough to go inside? */
   private wet(e: Ent) { return !e.meet && this.sky !== "sun" && this.rain + this.snow > .35 && !(e.brave && e.brave > this.t); }
-  /** Gatherers, farmers and children rest at night, unless you give them an order that night. */
-  private tired(e: Ent) { return !e.meet && ["gatherer", "farmer", "child"].includes(e.kind) && this.night > .5 && !(e.brave && e.brave > this.t); }
+  /** Gatherers, farmers, fishers and children rest at night, unless you give them an order that night. */
+  private tired(e: Ent) { return !e.meet && ["gatherer", "farmer", "fisher", "child"].includes(e.kind) && this.night > .5 && !(e.brave && e.brave > this.t); }
   /** Rain or snow: whoever has a place in a tent goes inside. Hunters only if they have nothing to do. */
-  private shelter() { const own = this.fire(PLAYER); if (own && this.night > .5) for (const e of this.list(e => e.team === PLAYER && isPerson(e) && !e.on && !e.hasEgg && ["idle", "gather", "plant", "build"].includes(e.order) && this.tired(e))) { const back = this.job(e); this.order(e, "hide"); e.back = back; const now = Math.floor(this.t / K.dayLength + .12); if (this.slept !== now) { this.slept = now; this.events.push({ t: "msg", x: own.x, z: own.z, text: "Night falls. Gatherers and farmers rest until morning, unless you give them work" }); } }
-    if (own && this.sky !== "sun") for (const e of this.list(e => e.team === PLAYER && isPerson(e) && !e.on && !e.hasEgg && (e.order === "idle" || (e.order === "gather" && e.kind !== "hunter")) && dist(e, own) < 45)) if (this.wet(e) && this.bed(e)) { const back = this.job(e); this.order(e, "hide"); e.back = back; } }
+  private shelter() { const own = this.fire(PLAYER); if (own && this.night > .5) for (const e of this.list(e => e.team === PLAYER && isPerson(e) && !e.on && !e.hasEgg && ["idle", "gather", "fish", "plant", "build"].includes(e.order) && this.tired(e))) { const back = this.job(e); this.order(e, "hide"); e.back = back; const now = Math.floor(this.t / K.dayLength + .12); if (this.slept !== now) { this.slept = now; this.events.push({ t: "msg", x: own.x, z: own.z, text: "Night falls. Gatherers, farmers and fishers rest until morning, unless you give them work" }); } }
+    if (own && this.sky !== "sun") for (const e of this.list(e => e.team === PLAYER && isPerson(e) && !e.on && !e.hasEgg && (e.order === "idle" || e.order === "fish" || (e.order === "gather" && e.kind !== "hunter")) && dist(e, own) < 45)) if (this.wet(e) && this.bed(e)) { const back = this.job(e); this.order(e, "hide"); e.back = back; } }
   /** Everyone near a fight looks up. */
-  private watch() { for (const e of this.list(e => e.team === PLAYER && isPerson(e) && e.kind !== "hunter" && !e.on && ["idle", "gather", "return", "build", "plant", "family"].includes(e.order))) if (this.threat(e, K.seesDanger)) this.flee(e); }
+  private watch() { for (const e of this.list(e => e.team === PLAYER && isPerson(e) && e.kind !== "hunter" && !e.on && ["idle", "gather", "fish", "return", "build", "plant", "family"].includes(e.order))) if (this.threat(e, K.seesDanger)) this.flee(e); }
   /** In a tent nobody can hurt them. */
   private indoors(e: Ent, tent: Ent) {
     e.moving = false; e.x = tent.x; e.z = tent.z; const foe = this.threat(e, 12); if (foe && e.kind === "hunter") { this.idle(e); return this.order(e, "attack", foe.id, e.x, e.z, true); } e.work = foe || this.wet(e) || this.tired(e) || this.hides(e) ? 0 : e.work + TICK; if (e.work > 6 || (e.brave ?? 0) > this.t && !foe) this.calm(e);
@@ -734,7 +753,7 @@ export class Sim {
     const p = this.nearest(e, 99, o => o.kind === "pen" && o.team === e.team && o.progress >= 1) ?? own; if (p && dist(e, p) > RADIUS[p.kind] + 1.6) this.approach(e, p, RADIUS[p.kind] + 1.4); else e.moving = false;
     if (e.age > K.growTime) { this.events.push({ t: "grow", x: e.x, z: e.z, team: e.team, kind: "dino", species: e.species }); this.remove(e); const hp = DINO[e.species].hp * e.genes.size; this.add("dino", e.team, e.x, e.z, { dir: e.dir, species: e.species, genes: e.genes, hp, max: hp }); }
   }
-  private resume(e: Ent) { e.mate = 0; const b = this.get(e.back); if (b && e.kind === "hunter" && b.team === e.team && ((b.kind === "tower" && b.progress >= 1) || (b.kind === "dino" && !b.rider))) this.order(e, b.kind === "tower" ? "guard" : "ride", b.id); else if (e.kind === "scout" && e.hunts) { e.back = 0; this.order(e, "explore"); } else if (b && isBuilding(b) && b.progress < 1 && b.team === e.team && isPerson(e) && builds(e, b.kind)) this.order(e, "build", b.id); else if (b && GIVES[b.kind] && gives(e, GIVES[b.kind])) this.order(e, "gather", b.id); else this.idle(e); }
+  private resume(e: Ent) { e.mate = 0; const b = this.get(e.back); if (b && e.kind === "hunter" && b.team === e.team && ((b.kind === "tower" && b.progress >= 1) || (b.kind === "dino" && !b.rider))) this.order(e, b.kind === "tower" ? "guard" : "ride", b.id); else if (e.kind === "scout" && e.hunts) { e.back = 0; this.order(e, "explore"); } else if (e.kind === "fisher" && e.hunts && e.bank) this.order(e, "fish"); else if (b && isBuilding(b) && b.progress < 1 && b.team === e.team && isPerson(e) && builds(e, b.kind)) this.order(e, "build", b.id); else if (b && GIVES[b.kind] && gives(e, GIVES[b.kind])) this.order(e, "gather", b.id); else this.idle(e); }
   /** Girl or boy is a coin toss, but never more than three of the same in a row. */
   birth(team: number, x: number, z: number, from: number[] = []) {
     const gen = from.length ? 1 + Math.max(...from.map(i => this.people[i]?.gen ?? 0)) : Math.max(1, ...this.list(e => e.team === team && e.who >= 0).map(e => this.people[e.who]!.gen)); // someone who joins is as old as the youngest

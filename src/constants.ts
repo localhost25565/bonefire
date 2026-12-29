@@ -12,7 +12,7 @@ export const DEFAULTS = {
   familyTime: 5, childChance: .08, childGrow: 25, breedTime: 6,
   shamanChance: .06, shamanGrows: .02, shamanMax: .2, shamanHeals: 2, shamanReach: 5, ritualFood: 40, ritualTime: 6, ritualWorks: .5, ritualRest: 300, calmRest: 240, calmReach: 11, calmTime: 14, spiritRest: 600, spiritReach: 14, spiritTime: 6, teaches: .08, skillMax: .2, senseSky: 20, senseRaid: 15, perTent: 4, perPen: 4, tribeTrain: 36, tribeGrow: 120, tribeEgg: 420,
   dayLength: 600, sunLasts: 240, rainLasts: 90,
-  farmGrows: 1.4, farmHolds: 90, treeGrow: 300, berryGrow: 240, seedsPerTree: 2, berriesPerSeed: 60, plantTime: 1.6, farmerSpeed: 1.6, farmerSees: 6, searchTime: 2.5, findChance: .12, scoutStops: 8,
+  farmGrows: 1.4, farmHolds: 90, treeGrow: 300, berryGrow: 240, seedsPerTree: 2, berriesPerSeed: 60, plantTime: 1.6, farmerSpeed: 1.6, farmerSees: 6, searchTime: 2.5, fishFood: 1.1, fishCarry: 24, fishFar: 45, findChance: .12, scoutStops: 8,
   herdEvery: 120, herdWalks: 8, preySight: 3.8, meatSpeed: 5, meatCarry: 20, meatStays: 180, bodyFades: 2.3, makeTime: 8, towerRange: 3,
   seeFire: 15, seeTower: 19, seeBuilding: 8, seeUnit: 9, seeScout: 14, seeFlying: 15,
 };

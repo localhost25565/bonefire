@@ -1,7 +1,7 @@
 // How bodies move. Every pose is worked out from a few numbers, so moves blend instead of snapping.
 import type * as THREE from "three";
 
-export type Work = "pick" | "chop" | "mine" | "build" | "tame" | "";
+export type Work = "pick" | "chop" | "mine" | "build" | "tame" | "fish" | "";
 export type Motion = { phase: number; move: number; t: number; id: number; work: Work; busy: number; wind: number; since: number; hold: number; flinch: number; armed: boolean; /** Sitting on a dinosaur. */ ride: number };
 export const still = (id = 0): Motion => ({ phase: id, move: 0, t: 0, id, work: "", busy: 0, wind: 0, since: 9, hold: 0, flinch: 0, armed: false, ride: 0 });
 type Bones = Record<string, THREE.Object3D>;
@@ -17,6 +17,7 @@ const set = (b: THREE.Object3D | undefined, z: number, y = 0, x = 0) => { b?.rot
 export function posePerson(b: Bones, m: Motion) {
   const w = m.move, f = m.phase, s = sin(f), rest = 1 - w, k = m.busy, breath = sin(m.t * 1.7 + m.id), c = beat(m), up = swing(c);
   let low = 0, lean = 0, twist = 0, nod = 0, aR = 0, aL = 0, eR = 0, eL = 0;
+  if (m.work === "fish") { const r = sin(m.t * .9 + m.id), tug = max(0, sin(m.t * .55 + m.id * 2) - .92) * 6; lean = .02; nod = -.12; aR = .35 + r * .05 + tug * .5; aL = .7 + r * .05 + tug * .4; eR = .35; eL = .5; twist = r * .03; }
   if (m.work === "pick") { const r = sin(m.t * 4.2 + m.id); low = 1; lean = -.5; nod = -.2; aR = .95 + r * .4; aL = .95 - r * .4; eR = .35 - r * .3; eL = .35 + r * .3; twist = r * .12; }
   if (m.work === "tame") { low = 1; lean = -.3; nod = .15; aR = 1.25 + sin(m.t * 2) * .08; eR = .1; aL = .5; eL = .7; }
   if (m.work === "chop") { low = .25; lean = -.12 - (1 - up) * .16; twist = -.55 * up + .45 * (1 - up); aR = .75 + up * 1.15; aL = .65 + up * .9; eR = .25 + up * .6; eL = .5 + up * .3; }

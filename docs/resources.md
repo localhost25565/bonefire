@@ -2,7 +2,7 @@
 
 | Resource | Where it comes from | What it is for |
 | --- | --- | --- |
-| Food | Berries, farms and meat | Children, eggs and taming |
+| Food | Berries, fish, farms and meat | Children, eggs and taming |
 | Wood | Trees | Buildings and things to make |
 | Stone | Rocks | Pens, gates, towers and tools |
 | Hides and bones | Hunting | Things to make in the bag |

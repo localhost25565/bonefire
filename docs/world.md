@@ -10,7 +10,7 @@ Dark land is land nobody has seen. You can only build on land you have explored.
 
 ## Day and night
 
-A day lasts 10 minutes, and about a third of it is night. At night gatherers, farmers and children rest, and children can be born. The fire lights up the camp, and wild animals stay out of its light.
+A day lasts 10 minutes, and about a third of it is night. At night gatherers, farmers, fishers and children rest, and children can be born. The fire lights up the camp, and wild animals stay out of its light.
 
 ## Weather
 
