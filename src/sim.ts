@@ -43,7 +43,7 @@ export type Ent = {
   cool: number; wind: number; /** Seconds it is still held by the giant snake. */ stuck: number; /** Where a wolf pack hunts. Wolves have no nest. */ den?: { x: number; z: number }; moving: boolean; age: number;
   species: Species; held: Egg | null; who: number; turn: boolean;
   eggs: Egg[]; mate: number; back: number; girl: boolean; genes: Genes; progress: number; left: number; home: number; variant: number; auto: boolean;
-  /** The dinosaur it rides, the tower it stands on or the tent it is in. */ on: number; rider: number; saddle: boolean; pack: Pack | null; /** Goes on hunting until told to stop. */ hunts: boolean; /** You gave an order in bad weather, so they stay out until then. */ brave?: number; /** Where you sent them. They stay close to it. */ post?: { x: number; z: number }; /** Chose this work without you, and may change to other work. */ free?: boolean; /** Waits at the fire, because you called everyone. */ meet?: boolean;
+  /** The dinosaur it rides, the tower it stands on or the tent it is in. */ on: number; rider: number; saddle: boolean; pack: Pack | null; /** Goes on hunting until told to stop. */ hunts: boolean; /** You gave an order in bad weather, so they stay out until then. */ brave?: number; /** Where you sent them. They stay close to it. */ post?: { x: number; z: number }; /** Chose this work without you, and may change to other work. */ free?: boolean; /** Waits at the fire, because you called everyone. */ meet?: boolean; /** When it left home to raid you. */ raids?: number;
 };
 export type Event = { t: "hit" | "die" | "hatch" | "tame" | "grow" | "steal" | "save" | "raid" | "built" | "msg" | "throw" | "gain" | "born" | "hold" | "sky" | "seed" | "plant" | "made" | "stuff" | "mount" | "beat"; seed?: Seed; /** How high a spear starts. */ h?: number; x: number; z: number; text?: string; team?: number; x2?: number; z2?: number; kind?: Kind; by?: Kind; res?: "food" | "wood" | "stone"; n?: number; species?: Species; who?: number };
 export type Command =
@@ -301,6 +301,7 @@ export class Sim {
     }
     if (c.t === "down") { for (const e of this.list(e => e.team === team && !!e.on && c.ids.includes(e.on))) this.idle(e); return ""; }
     if (c.t === "job") {
+      if (team === PLAYER && this.raided) return "Nobody can change jobs during a raid";
       for (const e of c.ids.map(i => this.get(i))) {
         if (!e || e.team !== team || !isPerson(e) || e.kind === c.job) continue; this.idle(e); e.hunts = false; const part = e.hp / e.max; e.kind = c.job; e.max = c.job === "hunter" ? K.hunterHp : c.job === "scout" ? K.scoutHp : K.gathererHp; e.hp = e.max * part; // just as hurt as before
         const p = this.people[e.who], own = this.fire(team); if (p) p.job = c.job; if (own && (e.amount || e.pack || e.hasEgg)) this.order(e, "return", own.id); // whatever they carry still comes home
@@ -521,6 +522,8 @@ export class Sim {
     const beast = e.kind === "dino", kinds: Res[] = e.kind === "hunter" ? ["food"] : beast ? DINO[e.species].gives ? [DINO[e.species].gives!] : [] : e.kind === "farmer" ? ["food"] : ["food", "wood", "stone"]; if (!kinds.length) return; const busy = this.list(o => o.team === e.team && (o.order === "gather" || o.order === "return")), near = this.list(o => ripe(o, e.team) && o.left >= 1 && can(e, o) && (o.kind === "carcass") === (e.kind === "hunter") && dist(o, own) < 24 && this.knows(o) && this.quiet(o.x, o.z, K.guardSight + 2));
     const need = (k: Res) => this.res[e.team]![k] + 40 * busy.filter(o => o.carry === k || GIVES[this.get(o.target)?.kind ?? "fire"] === k).length; for (const k of kinds.sort((a, b) => need(a) - need(b))) { const o = near.filter(o => GIVES[o.kind] === k).sort((a, b) => dist(a, e) - dist(b, e))[0]; if (o) return o; }
   }
+  /** From the horn until the raiders are dead, back home or gone. Also when another tribe's fighters are in your camp. */
+  get raided() { const f = this.fire(PLAYER); return !!f && this.list(e => rival(e) && isUnit(e) && !this.tribeOf(e)?.gone && (dist(e, f) < 20 || (e.raids !== undefined && this.t - e.raids < 150 && e.order !== "idle"))).length > 0; }
   /** How dark it is, from 0 to 1. */
   get night() { const day = (this.t / K.dayLength + .12) % 1; return Math.max(0, Math.min(1, Math.min((day - .55) / .1, (.97 - day) / .08))); }
   /** Two meet at a tent or a pen. It is paid for when it happens, so nothing is lost if they are interrupted. */
@@ -678,7 +681,7 @@ export class Sim {
     this.nextRaid -= TICK;
     if (this.nextRaid <= 0) {
       this.nextRaid = K.raidEvery; this.warned = false; this.raider = 0; const h = this.list(e => e.team === team && (e.kind === "hunter" || e.kind === "dino") && e.order === "idle"), all = this.list(e => e.team === team && e.kind === "hunter"); if (all.length && all.every(e => h.includes(e))) h.splice(h.indexOf(all[0]!), 1); h.splice(1 + this.wave++); /* the first raid is a single raider */ if (!h.length) return; // one hunter always stays home
-      this.events.push({ t: "raid", x: mine.x, z: mine.z, text: `Raiders of the ${who.name} tribe are coming!` }); const loot = mine.eggs.length ? mine : this.list(e => e.team === PLAYER && e.kind === "pen" && e.eggs.length > 0)[0]; h.forEach((e, i) => this.order(e, i === 0 && e.kind === "hunter" && loot ? "steal" : "attack", loot && i === 0 && e.kind === "hunter" ? loot.id : mine.id));
+      this.events.push({ t: "raid", x: mine.x, z: mine.z, text: `Raiders of the ${who.name} tribe are coming!` }); const loot = mine.eggs.length ? mine : this.list(e => e.team === PLAYER && e.kind === "pen" && e.eggs.length > 0)[0]; for (const e of h) e.raids = this.t; h.forEach((e, i) => this.order(e, i === 0 && e.kind === "hunter" && loot ? "steal" : "attack", loot && i === 0 && e.kind === "hunter" ? loot.id : mine.id));
     }
   }
 }
