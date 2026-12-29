@@ -43,7 +43,7 @@ export type Ent = {
   cool: number; wind: number; /** Seconds it is still held by the giant snake. */ stuck: number; /** Where a wolf pack hunts. Wolves have no nest. */ den?: { x: number; z: number }; moving: boolean; age: number;
   species: Species; held: Egg | null; who: number; turn: boolean; adopt: boolean;
   eggs: Egg[]; mate: number; back: number; girl: boolean; genes: Genes; progress: number; left: number; home: number; variant: number; auto: boolean;
-  /** The dinosaur it rides, the tower it stands on or the tent it is in. */ on: number; rider: number; saddle: boolean; pack: Pack | null; /** Goes on hunting until told to stop. */ hunts: boolean;
+  /** The dinosaur it rides, the tower it stands on or the tent it is in. */ on: number; rider: number; saddle: boolean; pack: Pack | null; /** Goes on hunting until told to stop. */ hunts: boolean; /** You gave an order in bad weather, so they stay out until then. */ brave?: number;
 };
 export type Event = { t: "hit" | "die" | "hatch" | "tame" | "grow" | "steal" | "save" | "raid" | "built" | "msg" | "throw" | "gain" | "born" | "hold" | "sky" | "seed" | "plant" | "made" | "stuff" | "mount" | "beat"; seed?: Seed; /** How high a spear starts. */ h?: number; x: number; z: number; text?: string; team?: number; x2?: number; z2?: number; kind?: Kind; by?: Kind; res?: "food" | "wood" | "stone"; n?: number; species?: Species; who?: number };
 export type Command =
@@ -279,6 +279,7 @@ export class Sim {
   // ---- commands: the only way a player can change the world
   cmd(team: number, c: Command): string {
     if (this.over) return ""; const mine = (ids: number[]) => ids.map(i => this.get(i)).filter((e): e is Ent => !!e && e.team === team && grown(e) && e.order !== "ride" || !!e && e.team === team && e.order === "ride" && !e.on); // whoever sits on a dinosaur goes where it goes
+    if (team === PLAYER && this.sky !== "sun" && "ids" in c) for (const e of this.list(e => c.ids.includes(e.id) || (!!e.on && c.ids.includes(e.on)))) e.brave = this.t + this.skyLeft + 30;
     if (c.t === "make") {
       const m = MAKE[c.item], q = this.stuff[team]!, r = this.res[team]!; if (this.made[team]![c.item] && c.item !== "saddle") return "You already have this"; if (this.making) return "Something else is being made";
       for (const [have, need, name] of [[q.hide, m.hide, "hides"], [q.bone, m.bone, "bones"], [r.wood, m.wood, "wood"], [r.stone, m.stone, "stone"]] as const) if (have < need) return `Not enough ${name}`;
@@ -359,7 +360,7 @@ export class Sim {
   step() {
     if (this.over) return; this.t += TICK; this.#farmers = this.list(e => e.kind === "farmer");
     for (const e of [...this.ents.values()]) { if (!this.ents.has(e.id)) continue; e.age += TICK; if (isUnit(e)) this.unit(e); else if (isBuilding(e)) this.building(e); else if ((e.kind === "tree" || e.kind === "berry") && e.progress < 1) e.progress = Math.min(1, e.progress + TICK / (e.kind === "tree" ? K.treeGrow : K.berryGrow) * this.growth(e)); else if (e.kind === "carcass" && e.progress < 1) e.progress = Math.min(1, e.progress + TICK / K.bodyFades); /* the body goes first, then the meat is there */ else if (e.kind === "carcass" && e.age > K.meatStays) this.remove(e); }
-    this.spread(); this.tribe(); this.weather(); this.herds(); this.craft(); if ((this.look -= TICK) <= 0) { this.look = .4; this.watch(); this.tend(); this.explore(); } if (this.plots.length && !this.list(e => e.team === PLAYER && e.order === "plant").length) this.plots = [];
+    this.spread(); this.tribe(); this.weather(); this.herds(); this.craft(); if ((this.look -= TICK) <= 0) { this.look = .4; this.watch(); this.shelter(); this.tend(); this.explore(); } if (this.plots.length && !this.list(e => e.team === PLAYER && e.order === "plant").length) this.plots = [];
   }
   /** How fast plants grow: twice as fast in the rain, not at all in the snow. A farmer close by makes them grow twice as fast. */
   private growth(e: Ent) { return (1 + this.rain) * (1 - this.snow) * (this.#farmers.some(f => dist(f, e) < K.farmerSees) ? 2 : 1); }
@@ -367,7 +368,7 @@ export class Sim {
     this.skyLeft -= TICK; if (this.skyLeft <= 0) this.change(this.sky !== "sun" ? "sun" : this.t < 600 || this.rand() < { valley: .5, plains: .45, jungle: .85 }[this.land] ? "rain" : "snow");
     const slide = (now: number, on: boolean, up: number, down: number) => Math.max(0, Math.min(1, now + (on ? TICK / up : -TICK / down))); this.rain = slide(this.rain, this.sky === "rain", 9, 11); this.snow = slide(this.snow, this.sky === "snow", 22, 26);
   }
-  change(sky: Sky) { this.sky = sky; this.skyLeft = sky === "sun" ? K.sunLasts * this.rr(.75, 1.25) * (this.land === "plains" ? 1.4 : 1) : K.rainLasts * this.rr(.75, 1.25); this.events.push({ t: "sky", x: 0, z: 0, text: sky === "rain" ? "Rain! Plants grow faster, but your fire burns low and Titanoboa roams" : sky === "snow" ? "Snow! Dire wolves are hunting. Stay near the fire" : "The sky is clear again" }); if (sky === "snow") this.packs(); }
+  change(sky: Sky) { this.sky = sky; this.skyLeft = sky === "sun" ? K.sunLasts * this.rr(.75, 1.25) * (this.land === "plains" ? 1.4 : 1) : K.rainLasts * this.rr(.75, 1.25); this.events.push({ t: "sky", x: 0, z: 0, text: sky === "rain" ? "Rain! Your people go inside. Plants grow faster, and Titanoboa roams" : sky === "snow" ? "Snow! Your people go inside. Dire wolves are hunting" : "The sky is clear again" }); if (sky === "snow") this.packs(); }
   /** A pack comes for your camp. It brings a pup that can be tamed. */
   private packs() {
     const f = this.fire(PLAYER); if (!f) return; const near = (x: number, z: number) => this.list(e => (e.kind === "nest" || isBuilding(e) || (isUnit(e) && e.team !== WILD)) && dist(e, { x, z }) < 9).length > 0;
@@ -497,11 +498,15 @@ export class Sim {
   private flee(e: Ent) { if (e.team !== PLAYER || !isPerson(e) || e.kind === "hunter" || e.on || e.hasEgg || (e.kind === "scout" && e.hunts) || ["hide", "steal", "tame", "attack", "explore"].includes(e.order)) return; const back = this.job(e); this.order(e, "hide"); e.back = back; }
   /** It is safe again: back to work, but not next to a nest. */
   private calm(e: Ent) { const b = this.get(e.back); if (b && !this.quiet(b.x, b.z, K.guardSight + 2)) e.back = 0; this.resume(e); }
+  /** Is it raining or snowing hard enough to go inside? */
+  private wet(e: Ent) { return this.sky !== "sun" && this.rain + this.snow > .35 && !(e.brave && e.brave > this.t); }
+  /** Rain or snow: whoever has a place in a tent goes inside. Hunters only if they have nothing to do. */
+  private shelter() { const own = this.fire(PLAYER); if (own && this.sky !== "sun") for (const e of this.list(e => e.team === PLAYER && isPerson(e) && !e.on && !e.hasEgg && (e.order === "idle" || (e.order === "gather" && e.kind !== "hunter")) && dist(e, own) < 45)) if (this.wet(e) && this.bed(e)) { const back = this.job(e); this.order(e, "hide"); e.back = back; } }
   /** Everyone near a fight looks up. */
   private watch() { for (const e of this.list(e => e.team === PLAYER && isPerson(e) && e.kind !== "hunter" && !e.on && ["idle", "gather", "return", "build", "plant", "family"].includes(e.order))) if (this.threat(e, K.seesDanger)) this.flee(e); }
   /** In a tent nobody can hurt them. */
   private indoors(e: Ent, tent: Ent) {
-    e.moving = false; e.x = tent.x; e.z = tent.z; const foe = this.threat(e, 12); if (foe && e.kind === "hunter") { this.idle(e); return this.order(e, "attack", foe.id, e.x, e.z, true); } e.work = foe ? 0 : e.work + TICK; if (e.work > 6) this.calm(e);
+    e.moving = false; e.x = tent.x; e.z = tent.z; const foe = this.threat(e, 12); if (foe && e.kind === "hunter") { this.idle(e); return this.order(e, "attack", foe.id, e.x, e.z, true); } e.work = foe || this.wet(e) ? 0 : e.work + TICK; if (e.work > 6 || (e.brave ?? 0) > this.t && !foe) this.calm(e);
   }
   /** A scout walks to the edge of the dark, looks around, and goes on. Most places are empty. After one find, or many empty places, it is time to go home. */
   private explorer(e: Ent, own?: Ent) {
@@ -578,6 +583,7 @@ export class Sim {
   }
   private child(e: Ent, own?: Ent) {
     if (e.age > K.childGrow) { const n = (k: Job) => this.list(q => q.team === e.team && q.kind === k).length, less = n("gatherer") - n("hunter"), kind: Job = less < 0 || (!less && this.rand() < .5) ? "gatherer" : "hunter"; /* they start with the job that has fewer people */ this.events.push({ t: "grow", x: e.x, z: e.z, team: e.team, kind, who: e.who }); const p = this.people[e.who]; if (p) { p.grown = true; p.job = kind; } this.remove(e); this.add(kind, e.team, e.x, e.z, { dir: e.dir, who: e.who, girl: e.girl }); return; }
+    const tent = (this.wet(e) || this.threat(e, 8)) && this.bed(e); if (tent) { e.order = "hide"; e.target = tent.id; if (this.approach(e, tent, RADIUS.hut + 1.4)) { e.on = tent.id; e.work = 0; } return; } e.order = "idle";
     if (own && !e.path.length && this.rand() < TICK * .4) e.path = this.route(e, own.x + this.rr(-4, 4), own.z + this.rr(-4, 4), .5); this.walk(e);
   }
   private building(e: Ent) {
