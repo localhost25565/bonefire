@@ -430,14 +430,20 @@ export class Sim {
   private herd(x: number, z: number) { const n = this.rand() < .5 ? 2 : 3; for (let i = 0; i < n; i++) this.add("dino", WILD, x + (i - 1) * .9, z + (i % 2) * .8, { species: "dryo", den: { x, z } }); }
   /** Bigger animals pass by too, a bit further away. */
   private bigHerd(f: Ent) {
-    if (this.list(e => !!e.roams && dist(e, f) < 60).length) return; const species = (["para", "trike", "galli"] as const)[this.rand() * 3 | 0]!, n = species === "trike" ? 2 : 3;
+    if (this.list(e => !!e.roams && dist(e, f) < 60).length) return; const kinds = ({ plains: ["galli", "trike"], valley: ["para", "trike"], jungle: ["para"] } as const)[this.landAt(f.x, f.z)], species = kinds[this.rand() * kinds.length | 0]!, n = species === "trike" ? 2 : 3;
     for (let k = 0; k < 200; k++) { const a = this.rr(0, 6.28), d = this.rr(20, 32), x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d; if (!this.free(x, z) || !this.quiet(x, z, 14) || this.list(e => (isBuilding(e) || (isUnit(e) && e.team !== WILD)) && dist(e, { x, z }) < 12).length || !this.findPath(f.x, f.z + 2.6, x, z, 2, PLAYER).length) continue;
       for (let i = 0; i < n; i++) this.add("dino", WILD, x + (i - 1) * 2, z + (i % 2) * 1.8, { species, roams: true, den: { x, z } }); return; }
+  }
+  /** The oldest of a herd leads. It picks the next place to eat, around "at", and the others go with it. Whoever got lost comes back. */
+  private follow(e: Ent, at: { x: number; z: number }, far: number) {
+    if (this.rand() > TICK * .5) return; const d = e.den!, herd = this.list(o => o.kind === "dino" && o.team === WILD && o.species === e.species && !!o.den && o.den.x === d.x && o.den.z === d.z), lead = herd.reduce((a, b) => b.id < a.id ? b : a, e), near = (x: number, z: number, i: number) => this.order(herd[i]!, "move", 0, x + Math.cos(i * 2.4) * (radius(e) * 2 + .6), z + Math.sin(i * 2.4) * (radius(e) * 2 + .6));
+    if (lead !== e) { if (dist(lead, e) > radius(e) * 4 + 2.5 && lead.order !== "attack") near(lead.x, lead.z, herd.indexOf(e)); return; }
+    if (this.rand() > .3) return; const x = at.x + this.rr(-far, far), z = at.z + this.rr(-far, far); if (!this.free(x, z) || !this.quiet(x, z, 9)) return; this.order(e, "move", 0, x, z); herd.forEach((o, i) => { if (o !== e && o.order === "idle" && !(o.scared && o.scared > this.t) && !(o.calmed && o.calmed > this.t)) near(x, z, i); });
   }
   /** Eats and walks about with its herd. It only fights back or runs. */
   private roam(e: Ent) {
     const n = e.den!; if (e.order === "attack") { const t = this.get(e.target); if (t && this.foe(e, t) && dist(e, n) < 17) return this.fight(e, t); e.wind = 0; return this.order(e, "move", 0, n.x + this.rr(-3, 3), n.z + this.rr(-3, 3)); }
-    if (e.order === "move") { this.walk(e); if (!e.path.length) this.idle(e); return; } e.moving = false; if (this.rand() < TICK * .15) this.order(e, "move", 0, n.x + this.rr(-5, 5), n.z + this.rr(-5, 5));
+    if (e.order === "move") { this.walk(e); if (!e.path.length) this.idle(e); return; } e.moving = false; this.follow(e, n, K.herdWalks);
   }
   /** One of its kind is hurt: the others close by come to help, or run away. */
   private kin(t: Ent, by: Ent) {
@@ -459,7 +465,7 @@ export class Sim {
   /** Eats, looks up, and runs when a hunter comes too close or a spear hits. */
   private graze(e: Ent) {
     if (e.order === "move") { this.walk(e); if (!e.path.length) { e.auto = false; e.back = this.t + 3; this.idle(e); } return; } e.moving = false; const t = this.t > e.back && this.nearest(e, K.preySight, o => o.team !== WILD && grown(o) && !o.on); if (t) return this.bolt(e, t);
-    if (this.rand() < TICK * .25) this.order(e, "move", 0, e.x + this.rr(-3, 3), e.z + this.rr(-3, 3));
+    if (e.den) this.follow(e, e, 5); else if (this.rand() < TICK * .25) this.order(e, "move", 0, e.x + this.rr(-3, 3), e.z + this.rr(-3, 3));
   }
   private bolt(e: Ent, from: { x: number; z: number }, any = false) { const a = Math.atan2(e.z - from.z, e.x - from.x); for (const [turn, far] of [[0, 7], [.5, 7], [-.5, 7], [1.1, 6], [-1.1, 6], [1.8, 5], [-1.8, 5]] as const) { const x = e.x + Math.cos(a + turn) * far, z = e.z + Math.sin(a + turn) * far; if (!this.free(x, z) || (!any && !this.quiet(x, z, 11))) continue; this.order(e, "move", 0, x, z, true); if (e.path.length) return; } e.back = this.t + 1; }
   /** How far the firelight reaches. Rain makes it smaller. */
@@ -720,7 +726,8 @@ export class Sim {
     }
     const thief = n && this.nearest(e, 14, o => o.team !== WILD && o.hasEgg && !safe(o) && this.foe(e, o)); const t = thief ?? (n && this.nearest(n, DINO[e.species].boss ? 9 + 5 * roam : e.den ? 9 : K.guardSight, o => o.team !== WILD && grown(o) && this.foe(e, o)));
     if (t) return this.order(e, "attack", t.id); if (e.order === "move") { this.walk(e); if (!e.path.length) this.idle(e); return; }
-    e.moving = false; if (n && this.rand() < TICK * .2) this.order(e, "move", 0, n.x + this.rr(-2.6, 2.6), n.z + this.rr(-2.4, 2.6));
+    e.moving = false; if (!n || this.rand() > TICK * .2) return; const pair = e.home && !DINO[e.species].boss ? this.list(o => o.kind === "dino" && o.team === WILD && o.home === e.home) : [], out = pair.length > 1 && !pair.some(o => o.id < e.id) && this.rand() < .5 && pair.every(o => o === e || dist(o, n) < 3.5) ? 2.4 : 1; // when there are two parents, one goes out to eat while the other stays with the eggs
+    this.order(e, "move", 0, n.x + this.rr(-2.6, 2.6) * out, n.z + this.rr(-2.4, 2.6) * out);
   }
   private baby(e: Ent, own?: Ent) {
     if (e.team === WILD) { const f = this.get(e.home); if (e.age > K.babyStays) { this.events.push({ t: "msg", x: e.x, z: e.z, text: "A wild baby ran away" }); return this.remove(e); } if (f && !e.path.length && this.rand() < TICK * .5) e.path = this.route(e, f.x + this.rr(-4, 4), f.z + this.rr(-4, 4), .5); this.walk(e); return; }

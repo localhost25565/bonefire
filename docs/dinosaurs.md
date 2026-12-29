@@ -12,6 +12,17 @@ Two tamed animals of the same kind can lay an egg in a pen for 40 food. The youn
 
 An empty nest without parents falls apart after a while, and grass grows back over the bare ground.
 
+## Where they live
+
+| Land | Nests you find there |
+| --- | --- |
+| Dry plains | Gallimimus, Triceratops, Ankylosaurus |
+| Green valley | Parasaurolophus, Triceratops, Ankylosaurus |
+| Deep jungle | Utahraptor, Therizinosaurus, Ankylosaurus |
+| Close to water | Often Parasaurolophus or Pteranodon, and sometimes Titanoboa |
+
+About one nest in seven belongs to a kind from somewhere else, and two Utahraptor nests are always close to your first camp. T. rex can live in any land. When a nest has two parents, one sometimes goes out to eat while the other stays with the eggs.
+
 ## How they react
 
 When one is attacked, others of its kind within about 10 steps react:
@@ -49,6 +60,8 @@ They do these on their own when they have nothing else to do. If you send one so
 | Therizinosaurus | Cut wood | Cuts trees near the fire |
 
 ## Herds
+
+Herds stay together. The oldest one leads, and the others follow it from place to place. If they get scared and run apart, they find each other again.
 
 Small groups of Dryosaurus come past your camp. They are the easiest food. Now and then a bigger herd of Triceratops, Parasaurolophus or Gallimimus passes by. Those are peaceful until you attack one, and give more meat, hides and bones. Three hunters against a herd of Triceratops is a hard fight.
 

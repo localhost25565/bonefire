@@ -18,6 +18,8 @@ const rough = (s: number, x: number, z: number) => hills(s, x, z) * .65 + hills(
 /** Random numbers in a fixed order. */
 export const dice = (s: number, x: number, z: number) => { let n = 0; return () => hash(s + 7919 * ++n, x, z); };
 const far = (a: { x: number; z: number }, x: number, z: number) => Math.hypot(a.x - x, a.z - z);
+/** Where each kind likes to live. Close to water it can also be one of the last list. One nest in seven belongs to a stranger. */
+export const LIVES: Record<Land | "water", Species[]> = { plains: ["galli", "trike", "anky"], valley: ["para", "trike", "anky"], jungle: ["raptor", "theri", "anky"], water: ["para", "ptera"] };
 const KINDS: Species[] = ["trike", "galli", "para", "anky", "theri", "ptera", "raptor"], TRAIL = 40, REALM = 100, NEST = 40;
 
 export class Earth {
@@ -40,9 +42,10 @@ export class Earth {
     return this.once(`n${i},${j}`, () => {
       const r = dice(this.seed + 29, i, j), x = Math.floor((i + .2 + r() * .6) * NEST) + .5, z = Math.floor((j + .2 + r() * .6) * NEST) + .5, home = far({ x: HOME, z: HOME }, x, z);
       if (r() > .82 || home < 33 || this.inOld(x, z, 12) || this.first.some(s => s.kind === "nest" && far(s, x, z) < 17) || this.tribes(x, z, 18).length) return null;
-      const boss = home > 45 && r() < .16; return { kind: "nest", x, z, species: boss ? this.pool(x, z) ? "boa" : "rex" : KINDS[(((i * 3 + j * 5 + this.shift) % 7) + 7) % 7]! };
+      const boss = home > 45 && r() < .16; return { kind: "nest", x, z, species: boss ? this.pool(x, z) ? "boa" : "rex" : this.kind(x, z, ((i * 3 + j * 5 + this.shift) % 42 + 42) % 42, r()) };
     });
   }
+  private kind(x: number, z: number, n: number, luck: number) { if (luck < .15) return KINDS[n % 7]!; const l = LIVES[luck < .55 && this.pool(x, z) ? "water" : this.land(x, z)]; return l[n % l.length]!; }
   private once(key: string, make: () => Site | null) { let s = this.known.get(key); if (s === undefined) this.known.set(key, s = make()); return s; }
   private each(size: number, x: number, z: number, r: number, f: (i: number, j: number) => Site | null) { const o: Site[] = []; for (let j = Math.floor((z - r) / size); j <= Math.floor((z + r) / size); j++) for (let i = Math.floor((x - r) / size); i <= Math.floor((x + r) / size); i++) { const s = f(i, j); if (s && Math.abs(s.x - x) <= r && Math.abs(s.z - z) <= r) o.push(s); } return o; }
   private start(x: number, z: number, r: number, kind?: Site["kind"]) { return this.first.filter(s => (!kind || s.kind === kind) && Math.abs(s.x - x) <= r && Math.abs(s.z - z) <= r); }
