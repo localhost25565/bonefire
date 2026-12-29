@@ -98,7 +98,7 @@ export class Sim {
   t = 0; ents = new Map<number, Ent>(); events: Event[] = []; over: "" | "lose" = ""; why: "fire" | "people" = "fire";
   /** The land that has been made so far. */ land: Land = "valley"; private pieces = new Map<number, Piece>(); private quick: (Piece | undefined)[] = []; private earth: Earth; private oldLand?: Land;
   /** Where the player is looking, so that place is awake too. */ eye = { x: HOME, z: HOME, r: 0 }; private look = 0; private hearths: Record<number, number> = {};
-  /** The part of the land you know, from corner to corner. */ known = { x0: HOME, z0: HOME, x1: HOME, z1: HOME }; /** Fires and nests: the ground around them is bare. */ bare: { x: number; z: number; fire: boolean }[] = []; tribes: Tribe[] = []; beaten = 0;
+  /** The part of the land you know, from corner to corner. */ known = { x0: HOME, z0: HOME, x1: HOME, z1: HOME }; /** Fires and nests: the ground around them is bare. */ bare: { x: number; z: number; fire: boolean; /** When it was left. Grass grows back over it. */ gone?: number }[] = []; tribes: Tribe[] = []; beaten = 0;
   res: Cost[] = [{ food: 120, wood: 90, stone: 0 }];
   seed: number; wave = 0; nextRaid = K.firstRaid; raider = 0; people: Person[] = []; private luck = [0]; private warned = false;
   /** Rain and snow go smoothly from 0 to 1, for both tribes at once. */
@@ -223,7 +223,11 @@ export class Sim {
     for (let j = Math.floor(e.z - r); j <= Math.floor(e.z + r); j++) for (let i = Math.floor(e.x - r); i <= Math.floor(e.x + r); i++)
       if (Math.hypot(i + .5 - e.x, j + .5 - e.z) <= r + .45 && this.tile(i, j) !== 1) this.put(i, j, on ? 2 : 0);
   }
-  private remove(e: Ent) { this.block(e, false); this.ents.delete(e.id); }
+  private remove(e: Ent) { this.block(e, false); this.ents.delete(e.id); if (e.kind === "nest" || e.kind === "fire") for (const b of this.bare) if (b.x === e.x && b.z === e.z) b.gone ??= this.t; }
+  /** How bare the ground still is around an old nest or fire: 1 is bare, 0 is all grass again. */
+  worn(b: { gone?: number }) { return b.gone === undefined ? 1 : Math.max(0, 1 - (this.t - b.gone) / K.grassBack); }
+  /** A nest without eggs or parents falls apart. */
+  private decay() { for (const n of this.list(e => e.kind === "nest" && !e.eggs.length)) { if (this.list(e => e.team === WILD && isUnit(e) && e.home === n.id).length) { n.work = 0; continue; } n.work += .4; if (n.work > K.nestFades) this.remove(n); } }
 
   // ---- what lives where
   private found(kind: Kind, x: number, z: number, more: Partial<Ent> = {}) { if (this.free(x, z) && !this.ford(x | 0, z | 0)) this.add(kind, WILD, x, z, more); }
@@ -368,7 +372,7 @@ export class Sim {
   step() {
     if (this.over) return; this.t += TICK; this.#farmers = this.list(e => e.kind === "farmer");
     for (const e of [...this.ents.values()]) { if (!this.ents.has(e.id)) continue; e.age += TICK; if (isUnit(e)) this.unit(e); else if (isBuilding(e)) this.building(e); else if ((e.kind === "tree" || e.kind === "berry") && e.progress < 1) e.progress = Math.min(1, e.progress + TICK / (e.kind === "tree" ? K.treeGrow : K.berryGrow) * this.growth(e)); else if (e.kind === "carcass" && e.progress < 1) e.progress = Math.min(1, e.progress + TICK / K.bodyFades); /* the body goes first, then the meat is there */ else if (e.kind === "carcass" && e.age > K.meatStays) this.remove(e); }
-    this.spread(); this.tribe(); this.weather(); this.herds(); this.craft(); if ((this.look -= TICK) <= 0) { this.look = .4; this.watch(); this.shelter(); this.tend(); this.explore(); } if (this.plots.length && !this.list(e => e.team === PLAYER && e.order === "plant").length) this.plots = [];
+    this.spread(); this.tribe(); this.weather(); this.herds(); this.craft(); if ((this.look -= TICK) <= 0) { this.look = .4; this.watch(); this.shelter(); this.decay(); this.tend(); this.explore(); } if (this.plots.length && !this.list(e => e.team === PLAYER && e.order === "plant").length) this.plots = [];
   }
   /** How fast plants grow: twice as fast in the rain, not at all in the snow. A farmer close by makes them grow twice as fast. */
   private growth(e: Ent) { return (1 + this.rain) * (1 - this.snow) * (this.#farmers.some(f => dist(f, e) < K.farmerSees) ? 2 : 1); }

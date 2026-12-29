@@ -6,7 +6,7 @@ export const DEFAULTS = {
   hunterRange: 4.6, meleeRange: 1.3,
   windUp: 0.3, attackEvery: 1.1,
   gatherFood: 1.6, gatherWood: 1.3, gatherStone: 1.0, carry: 10,
-  hatchTime: 25, tameTime: 3, tameFood: 20, babyStays: 80, growTime: 20,
+  hatchTime: 25, tameTime: 3, tameFood: 20, babyStays: 80, nestFades: 20, grassBack: 150, growTime: 20,
   firstRaid: 480, raidEvery: 200, tribeNear: 112,
   idleWork: 12, seesDanger: 6.5, runs: 1.2, guardSight: 5.5, guardChase: 15, fireLight: 6.5,
   familyTime: 5, childGrow: 25, breedTime: 6,
