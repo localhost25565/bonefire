@@ -56,6 +56,8 @@ export type Command =
   | { t: "remove"; ids: number[] }
   /** Scouts search the dark land on their own, and bring home what they find. */
   | { t: "explore"; ids: number[] }
+  /** Everyone does their own job: gatherers gather what you need most, farmers farm and hunters hunt. */
+  | { t: "work"; ids: number[]; job: Job }
   | { t: "job"; ids: number[]; job: Job }
   | { t: "make"; item: Item }
   /** Puts the nearest free hunter on a dinosaur or a tower, or brings everyone down. */
@@ -303,6 +305,15 @@ export class Sim {
         if (!e || e.team !== team || !isPerson(e) || e.kind === c.job) continue; this.idle(e); e.hunts = false; const part = e.hp / e.max; e.kind = c.job; e.max = c.job === "hunter" ? K.hunterHp : c.job === "scout" ? K.scoutHp : K.gathererHp; e.hp = e.max * part; // just as hurt as before
         const p = this.people[e.who], own = this.fire(team); if (p) p.job = c.job; if (own && (e.amount || e.pack || e.hasEgg)) this.order(e, "return", own.id); // whatever they carry still comes home
       } return "";
+    }
+    if (c.t === "work") {
+      const own = this.fire(team); let why = "", some = false; if (!own) return "";
+      for (const e of mine(c.ids)) { if (e.kind !== c.job) continue; let o: Ent | undefined;
+        if (c.job === "hunter") { o = this.nearest(e, 60, o => o.kind === "dino" && o.team === WILD && !!DINO[o.species].prey && this.knows(o)); if (!o) why = "No prey in sight. Send a scout to find some"; }
+        else if (c.job === "farmer") { const farms = this.list(o => o.kind === "farm" && o.team === team).sort((a, b) => dist(a, e) - dist(b, e)), busy = (f: Ent) => this.list(q => q !== e && q.team === team && (q.order === "gather" || q.order === "return") && (q.target === f.id || q.home === f.id)).length; o = farms.filter(f => f.progress >= 1).sort((a, b) => busy(a) - busy(b))[0]; const site = farms.find(f => f.progress < 1); if (!o && site) { this.order(e, "build", site.id); some = true; continue; } if (!o) why = "Build a farm first"; }
+        else { o = this.chore(e, own); if (!o) why = "Nothing safe to gather near your fire"; }
+        if (!o) continue; some = true; this.order(e, c.job === "hunter" ? "attack" : "gather", o.id); if (c.job === "hunter") e.hunts = true; if (c.job === "gatherer") e.free = true;
+      } return some ? "" : why;
     }
     if (c.t === "explore") { for (const e of mine(c.ids)) if (e.kind === "scout") { e.hunts = true; e.back = 0; const own = this.fire(team); if (own && (e.amount || e.pack || e.hasEgg)) this.order(e, "return", own.id); else this.order(e, "explore"); } return ""; }
     if (c.t === "mount") {
