@@ -120,4 +120,12 @@ dialog.wide{width:min(1100px,96vw)}dialog.wide .card{width:100%}
 .check input:checked{background-image:url("../art/ui/box-on.png")}
 .set input:focus-visible,.check input:focus-visible{outline:3px solid #ffd873;outline-offset:3px}
 
-@media (max-width:640px){.kin{height:204px;gap:4px 8px;padding:0}.kin .who{align-self:start;padding-top:6px}.links{gap:6px}.link{width:100%}.tree{height:clamp(150px,calc(100dvh - 480px),520px)}.link button{min-height:40px}}
+/* Scroll bars, cut from the same stone as the buttons */
+::-webkit-scrollbar{width:20px;height:20px;background:#140b08}
+::-webkit-scrollbar-track{background:#1c120d;box-shadow:inset 0 0 0 3px #140b08}
+::-webkit-scrollbar-thumb{min-width:48px;min-height:48px;border:8px solid transparent;border-image:url("../art/ui/button.png") 8 fill/8px/0 repeat;image-rendering:pixelated}
+::-webkit-scrollbar-thumb:active{border-image-source:url("../art/ui/button-down.png")}
+::-webkit-scrollbar-corner{background:#140b08}
+::-webkit-scrollbar-button{display:none}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-color:#a88560 #1c120d}}
+@media (max-width:640px){::-webkit-scrollbar{width:14px;height:14px}.kin{height:204px;gap:4px 8px;padding:0}.kin .who{align-self:start;padding-top:6px}.links{gap:6px}.link{width:100%}.tree{height:clamp(150px,calc(100dvh - 480px),520px)}.link button{min-height:40px}}
