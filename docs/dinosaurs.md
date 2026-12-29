@@ -35,6 +35,19 @@ When one is attacked, others of its kind within about 10 steps react:
 
 Click a wild dinosaur to see this in the game.
 
+## Jobs for tamed dinosaurs
+
+They do these on their own when they have nothing else to do. If you send one somewhere it stays there. Select it and press its button, or N, to send it back to its job. A dinosaur with a rider only follows your orders.
+
+| Dinosaur | Button | What it does |
+| --- | --- | --- |
+| Triceratops | Guard | Watches the whole camp and charges raiders. The first hit of a charge is 2.5 times as hard |
+| Ankylosaurus | Block | Stands at the edge of camp, on the side of the closest tribe or raider. Raiders who come close have to fight it first |
+| Parasaurolophus | Carry | Walks with two or more people who gather far from the fire, takes what they have, and brings home up to about 60 at a time. Otherwise it gathers berries |
+| Utahraptor | Hunt | Joins your hunters when they hunt an animal, but not a T. rex or Titanoboa |
+| Pteranodon | Explore | Explores from the air. It brings nothing back, and rests at night and during raids |
+| Therizinosaurus | Cut wood | Cuts trees near the fire |
+
 ## Herds
 
 Small groups of Dryosaurus come past your camp. They are the easiest food. Now and then a bigger herd of Triceratops, Parasaurolophus or Gallimimus passes by. Those are peaceful until you attack one, and give more meat, hides and bones. Three hunters against a herd of Triceratops is a hard fight.
