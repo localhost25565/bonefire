@@ -45,10 +45,11 @@ With nobody selected you see **Build**, **Bag** and, with two tamed dinosaurs of
 | Spikes | Y | Walls without spikes | Adds [spikes](buildings.md) to that wall and all walls joined to it |
 | Remove | Delete | Buildings | Takes them down and gives half the cost back |
 
-The **Tribe** button (T) at the top has four more:
+The **Tribe** button (T) at the top selects people quickly:
 
 | Button | Key | What it does |
 | --- | --- | --- |
+| Gatherers, Hunters, Farmers, Scouts, Fishers, Guards, Shaman | 1 to 7, in this order | Selects everyone with that job, wherever they are. You only see the jobs your tribe has. Press the key again to look at them one by one |
 | Fighters | F | Selects everyone who fights |
 | Meeting | U | Calls everyone to the fire. Press it again, and they go back to what they were doing |
 | Idle | I | Selects workers with nothing to do |

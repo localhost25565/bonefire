@@ -36,7 +36,7 @@ button:focus-visible{outline:3px solid transparent;z-index:1;filter:brightness(1
 #bar{position:absolute;left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));max-width:calc(100% - 216px);pointer-events:none}
 #who{margin:0 0 4px;display:inline-flex;gap:16px;border-width:10px 16px;border-image-width:16px}
 #who span{display:flex;gap:6px;align-items:center;white-space:pre}#who i{font-style:normal;margin-left:-6px}
-#acts{display:flex;gap:4px;align-items:stretch}
+#acts{display:flex;flex-wrap:wrap;gap:4px;align-items:stretch}
 #acts button{pointer-events:auto;display:grid;justify-items:center;gap:4px;width:122px;align-content:center;border-width:10px 12px 14px;border-image-width:16px;padding:0}
 #acts .back{min-width:0;width:56px;padding:0}.back .name,.back small{display:none!important}
 #acts .go{border-image-source:url("../art/ui/main.png");color:#ffe9c0}#acts .go small{color:#ffe9c0}#acts .go .short{color:#ffd873}#acts .go .ico:first-child{filter:brightness(1.9)}
