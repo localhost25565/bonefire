@@ -88,7 +88,7 @@ const up = (e: PointerEvent) => {
   }
   if (d.far) return; if (placing) return place(p.x, p.y); const t = view.pick(p.x, p.y, touch ? 6 : 0), own = t && t.team === PLAYER && t.kind !== "baby" && t.kind !== "child" ? t : undefined;
   if (own) play("select"); if (own && isUnit(own)) { const now = performance.now(); if (last.id === own.id && now - last.t < 350) select(mine(own.kind).filter(q => { if (tag(q) !== tag(own)) return false; const s = view.screen(q.x, .8, q.z); return s.x > 0 && s.y > 0 && s.x < view.W && s.y < view.H; })); else if (e.shiftKey && view.selected.has(own.id)) { view.selected.delete(own.id); bar(true); } else select([own], e.shiftKey); last = { t: now, id: own.id }; return; }
-  if (touch && sel().some(isUnit) && !(own && own.kind === "fire" && !sel().some(q => q.carry || q.hasEgg))) return command(p.x, p.y); if (!own && t && (t.kind === "nest" || t.kind === "dino" || t.kind === "baby")) say(`${DINO[t.species].name}: ${DINO[t.species].job}`); select(own ? [own] : []);
+  if (touch && sel().some(isUnit) && !(own && own.kind === "fire" && !sel().some(q => q.carry || q.hasEgg))) return command(p.x, p.y); if (!own && t && (t.kind === "nest" || t.kind === "dino" || t.kind === "baby")) say(`${DINO[t.species].name}: ${DINO[t.species].job}.${t.kind === "dino" && t.team !== PLAYER ? DINO[t.species].kin === "help" ? " Others nearby help it" : " Others nearby run away" : ""}`); select(own ? [own] : []);
 };
 world.addEventListener("pointerup", up); world.addEventListener("pointercancel", up);
 world.addEventListener("wheel", e => { e.preventDefault(); if (!menu.open) zoomTo(view.zoom * (e.deltaY > 0 ? .9 : 1.11)); }, { passive: false });
