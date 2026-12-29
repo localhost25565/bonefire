@@ -490,7 +490,7 @@ export class Sim {
   }
   private resume(e: Ent) { e.mate = 0; const b = this.get(e.back); if (b && GIVES[b.kind] && gives(e, GIVES[b.kind])) this.order(e, "gather", b.id); else this.idle(e); }
   /** Girl or boy is a coin toss, but never more than three of the same in a row. */
-  private birth(team: number, x: number, z: number, from: number[] = []) {
+  birth(team: number, x: number, z: number, from: number[] = []) {
     const gen = from.length ? 1 + Math.max(...from.map(i => this.people[i]?.gen ?? 0)) : Math.max(1, ...this.list(e => e.team === team && e.who >= 0).map(e => this.people[e.who]!.gen)); // someone who joins is as old as the youngest
     let girl = this.rand() < .5; const run = this.luck[team]!; if (run >= 3) girl = false; if (run <= -3) girl = true; this.luck[team] = girl ? Math.max(1, run + 1) : Math.min(-1, run - 1);
     const own = team === PLAYER, who = own ? this.join(girl, from[0], from[1], undefined, gen) : -1, name = this.people[who]?.name; this.add("child", team, x, z, { girl, who }); this.events.push({ t: "born", x, z, team, kind: "child", text: !own ? undefined : from.length ? `A ${girl ? "girl" : "boy"} was born: ${name}` : `${name}, a ${girl ? "girl" : "boy"} from another tribe, joined you` });
