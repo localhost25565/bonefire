@@ -43,7 +43,7 @@ export type Ent = {
   cool: number; wind: number; /** Seconds it is still held by the giant snake. */ stuck: number; /** Where a wolf pack hunts. Wolves have no nest. */ den?: { x: number; z: number }; moving: boolean; age: number;
   species: Species; held: Egg | null; who: number; turn: boolean;
   eggs: Egg[]; mate: number; back: number; girl: boolean; genes: Genes; progress: number; left: number; home: number; variant: number; auto: boolean;
-  /** The dinosaur it rides, the tower it stands on or the tent it is in. */ on: number; rider: number; saddle: boolean; pack: Pack | null; /** Goes on hunting until told to stop. */ hunts: boolean; /** You gave an order in bad weather, so they stay out until then. */ brave?: number; /** Where you sent them. They stay close to it. */ post?: { x: number; z: number }; /** Chose this work without you, and may change to other work. */ free?: boolean; /** Waits at the fire, because you called everyone. */ meet?: boolean; /** When it left home to raid you. */ raids?: number; /** Runs away until this time. */ scared?: number; /** Lives in a herd without a nest, and is peaceful until one of them is hurt. */ roams?: boolean;
+  /** The dinosaur it rides, the tower it stands on or the tent it is in. */ on: number; rider: number; saddle: boolean; pack: Pack | null; /** Goes on hunting until told to stop. */ hunts: boolean; /** You gave an order at night or in bad weather, so they stay out until then. */ brave?: number; /** Where you sent them. They stay close to it. */ post?: { x: number; z: number }; /** Chose this work without you, and may change to other work. */ free?: boolean; /** Waits at the fire, because you called everyone. */ meet?: boolean; /** When it left home to raid you. */ raids?: number; /** Runs away until this time. */ scared?: number; /** Lives in a herd without a nest, and is peaceful until one of them is hurt. */ roams?: boolean;
 };
 export type Event = { t: "hit" | "die" | "hatch" | "tame" | "grow" | "steal" | "save" | "raid" | "built" | "msg" | "throw" | "gain" | "born" | "hold" | "sky" | "seed" | "plant" | "made" | "stuff" | "mount" | "beat"; seed?: Seed; /** How high a spear starts. */ h?: number; x: number; z: number; text?: string; team?: number; x2?: number; z2?: number; kind?: Kind; by?: Kind; res?: "food" | "wood" | "stone"; n?: number; species?: Species; who?: number };
 export type Command =
@@ -102,7 +102,7 @@ export class Sim {
   /** Where the player is looking, so that place is awake too. */ eye = { x: HOME, z: HOME, r: 0 }; private look = 0; private hearths: Record<number, number> = {};
   /** The part of the land you know, from corner to corner. */ known = { x0: HOME, z0: HOME, x1: HOME, z1: HOME }; /** Fires and nests: the ground around them is bare. */ bare: { x: number; z: number; fire: boolean; /** When it was left. Grass grows back over it. */ gone?: number }[] = []; tribes: Tribe[] = []; beaten = 0;
   res: Cost[] = [{ food: 120, wood: 90, stone: 0 }];
-  seed: number; wave = 0; nextRaid = K.firstRaid; raider = 0; people: Person[] = []; private luck = [0]; private joined = -1; private warned = false;
+  seed: number; wave = 0; nextRaid = K.firstRaid; raider = 0; people: Person[] = []; private luck = [0]; private joined = -1; private slept = -1; private warned = false;
   /** Rain and snow go smoothly from 0 to 1, for both tribes at once. */
   sky: Sky = "sun"; skyLeft = 180; rain = 0; snow = 0;
   stats = { hatched: 0, tamed: 0, stolen: 0, lostEggs: 0 };
@@ -288,7 +288,8 @@ export class Sim {
   cmd(team: number, c: Command): string {
     if (this.over) return ""; const mine = (ids: number[]) => ids.map(i => this.get(i)).filter((e): e is Ent => !!e && e.team === team && grown(e) && e.order !== "ride" || !!e && e.team === team && e.order === "ride" && !e.on); // whoever sits on a dinosaur goes where it goes
     if ("ids" in c && c.t !== "plant") for (const i of c.ids) { const e = this.get(i); if (e?.free) e.free = undefined; if (e?.meet) e.meet = undefined; }
-    if (team === PLAYER && this.sky !== "sun" && "ids" in c) for (const e of this.list(e => c.ids.includes(e.id) || (!!e.on && c.ids.includes(e.on)))) e.brave = this.t + this.skyLeft + 30;
+    const until = Math.max(this.sky !== "sun" ? this.t + this.skyLeft + 30 : 0, this.night > .2 ? this.t + (1 - (this.t / K.dayLength + .12) % 1) * K.dayLength : 0); // until the weather clears or the morning comes
+    if (team === PLAYER && until && "ids" in c && c.t !== "job") for (const e of this.list(e => c.ids.includes(e.id) || (!!e.on && c.ids.includes(e.on)))) e.brave = until;
     if (c.t === "meet") {
       const own = this.fire(team); if (!own) return ""; const here = this.list(e => e.team === team && !!e.meet); if (here.length) { for (const e of here) { e.meet = e.post = undefined; this.resume(e); } return ""; }
       const u = this.list(e => e.team === team && isPerson(e) && !e.hasEgg).sort((a, b) => a.id - b.id), spots: [number, number][] = []; for (let r = 3; spots.length < u.length && r < 14; r += 1.2) for (let i = 0, n = Math.floor(r * 5); i < n; i++) { const x = own.x + Math.cos(i / n * 6.283) * r, z = own.z + Math.sin(i / n * 6.283) * r; if (this.free(x, z, team)) spots.push([x, z]); }
@@ -485,7 +486,7 @@ export class Sim {
       case "hide": { // into a tent with room, or else to the fire
         const bed = t?.kind === "hut" && t.progress >= 1 && this.crew(t).length < K.perTent ? t : this.bed(e), to = bed ?? own, foe = this.threat(e, 10); if (!to) return this.idle(e); e.target = to.id;
         const there = this.approach(e, to, RADIUS[to.kind] + 1.4); if (there && bed) { e.on = bed.id; e.work = 0; e.wind = 0; return; } if (there && foe && dist(e, foe) < radius(foe) + 1.8) return this.fight(e, foe); // nowhere left to run
-        e.work = foe ? 0 : e.work + TICK; if (e.work > 6 && !e.moving) this.calm(e); return;
+        e.work = foe || this.tired(e) ? 0 : e.work + TICK; if (e.work > 6 && !e.moving) this.calm(e); return;
       }
       case "explore": return this.explorer(e, own);
       case "plant": {
@@ -567,13 +568,16 @@ export class Sim {
   private calm(e: Ent) { if (e.meet) { const back = e.back; this.idle(e); e.back = back; return; } const b = this.get(e.back); if (b && !this.quiet(b.x, b.z, K.guardSight + 2)) e.back = 0; this.resume(e); }
   /** Is it raining or snowing hard enough to go inside? */
   private wet(e: Ent) { return !e.meet && this.sky !== "sun" && this.rain + this.snow > .35 && !(e.brave && e.brave > this.t); }
+  /** Gatherers, farmers and children rest at night, unless you give them an order that night. */
+  private tired(e: Ent) { return !e.meet && ["gatherer", "farmer", "child"].includes(e.kind) && this.night > .5 && !(e.brave && e.brave > this.t); }
   /** Rain or snow: whoever has a place in a tent goes inside. Hunters only if they have nothing to do. */
-  private shelter() { const own = this.fire(PLAYER); if (own && this.sky !== "sun") for (const e of this.list(e => e.team === PLAYER && isPerson(e) && !e.on && !e.hasEgg && (e.order === "idle" || (e.order === "gather" && e.kind !== "hunter")) && dist(e, own) < 45)) if (this.wet(e) && this.bed(e)) { const back = this.job(e); this.order(e, "hide"); e.back = back; } }
+  private shelter() { const own = this.fire(PLAYER); if (own && this.night > .5) for (const e of this.list(e => e.team === PLAYER && isPerson(e) && !e.on && !e.hasEgg && ["idle", "gather", "plant", "build"].includes(e.order) && this.tired(e))) { const back = this.job(e); this.order(e, "hide"); e.back = back; const now = Math.floor(this.t / K.dayLength + .12); if (this.slept !== now) { this.slept = now; this.events.push({ t: "msg", x: own.x, z: own.z, text: "Night falls. Gatherers and farmers rest until morning, unless you give them work" }); } }
+    if (own && this.sky !== "sun") for (const e of this.list(e => e.team === PLAYER && isPerson(e) && !e.on && !e.hasEgg && (e.order === "idle" || (e.order === "gather" && e.kind !== "hunter")) && dist(e, own) < 45)) if (this.wet(e) && this.bed(e)) { const back = this.job(e); this.order(e, "hide"); e.back = back; } }
   /** Everyone near a fight looks up. */
   private watch() { for (const e of this.list(e => e.team === PLAYER && isPerson(e) && e.kind !== "hunter" && !e.on && ["idle", "gather", "return", "build", "plant", "family"].includes(e.order))) if (this.threat(e, K.seesDanger)) this.flee(e); }
   /** In a tent nobody can hurt them. */
   private indoors(e: Ent, tent: Ent) {
-    e.moving = false; e.x = tent.x; e.z = tent.z; const foe = this.threat(e, 12); if (foe && e.kind === "hunter") { this.idle(e); return this.order(e, "attack", foe.id, e.x, e.z, true); } e.work = foe || this.wet(e) ? 0 : e.work + TICK; if (e.work > 6 || (e.brave ?? 0) > this.t && !foe) this.calm(e);
+    e.moving = false; e.x = tent.x; e.z = tent.z; const foe = this.threat(e, 12); if (foe && e.kind === "hunter") { this.idle(e); return this.order(e, "attack", foe.id, e.x, e.z, true); } e.work = foe || this.wet(e) || this.tired(e) ? 0 : e.work + TICK; if (e.work > 6 || (e.brave ?? 0) > this.t && !foe) this.calm(e);
   }
   /** A scout walks to the edge of the dark, looks around, and goes on. Most places are empty. After one find, or many empty places, it is time to go home. */
   private explorer(e: Ent, own?: Ent) {
@@ -653,7 +657,7 @@ export class Sim {
   }
   private child(e: Ent, own?: Ent) {
     if (e.age > K.childGrow) { const n = (k: Job) => this.list(q => q.team === e.team && q.kind === k).length, less = n("gatherer") - n("hunter"), kind: Job = less < 0 || (!less && this.rand() < .5) ? "gatherer" : "hunter"; /* they start with the job that has fewer people */ this.events.push({ t: "grow", x: e.x, z: e.z, team: e.team, kind, who: e.who }); const p = this.people[e.who]; if (p) { p.grown = true; p.job = kind; } this.remove(e); this.add(kind, e.team, e.x, e.z, { dir: e.dir, who: e.who, girl: e.girl }); return; }
-    const tent = (this.wet(e) || this.threat(e, 8)) && this.bed(e); if (tent) { e.order = "hide"; e.target = tent.id; if (this.approach(e, tent, RADIUS.hut + 1.4)) { e.on = tent.id; e.work = 0; } return; } e.order = "idle";
+    const tent = (this.wet(e) || this.tired(e) || this.threat(e, 8)) && this.bed(e); if (tent) { e.order = "hide"; e.target = tent.id; if (this.approach(e, tent, RADIUS.hut + 1.4)) { e.on = tent.id; e.work = 0; } return; } e.order = "idle";
     if (own && !e.path.length && this.rand() < TICK * .4) e.path = this.route(e, own.x + this.rr(-4, 4), own.z + this.rr(-4, 4), .5); this.walk(e);
   }
   private building(e: Ent) {
