@@ -11,7 +11,7 @@ main{position:fixed;inset:0;overflow:hidden}
 #over{pointer-events:none}
 [hidden]{display:none!important}
 /* Stone slabs: small pixel textures, doubled in size, whose cracked edges stretch around any box */
-.slab,#stock,#goal,#log p,#who,dialog .card{border:16px solid transparent;border-image:url("../art/ui/panel.png") 8 fill/16px/0 repeat;image-rendering:pixelated}
+.slab,#stock,#penBox,#goal,#log p,#who,dialog .card{border:16px solid transparent;border-image:url("../art/ui/panel.png") 8 fill/16px/0 repeat;image-rendering:pixelated}
 button{font:23px/1 "Jersey 15",monospace;color:var(--paint);background:none;border:16px solid transparent;border-image:url("../art/ui/button.png") 8 fill/16px/0 repeat;image-rendering:pixelated;padding:0 6px;min-height:52px;cursor:inherit;position:relative}
 @media(hover:hover){button:hover{filter:brightness(1.12)}}
 button:active,button[aria-pressed=true]{border-image-source:url("../art/ui/button-down.png")}
@@ -22,7 +22,7 @@ button:focus-visible{outline:3px solid transparent;z-index:1;filter:brightness(1
 #top button{pointer-events:auto}#menuBtn{margin-left:auto}
 #tribeBtn{min-height:0;padding:0;border-width:12px 14px;border-image-width:16px}#tribeBtn.res,#tribeBtn b{color:var(--paint)}#tribeBtn[aria-pressed=true],#tribeBtn[aria-pressed=true] b{color:var(--bone)}
 #lazy{font-style:normal;background:var(--red);color:var(--bone);padding:2px 5px;box-shadow:0 0 0 2px #140b08}
-#stock{display:flex;gap:20px;border-width:12px 16px;border-image-width:16px}
+#stock{display:flex;gap:20px;border-width:12px 16px;border-image-width:16px}#penBox{border-width:12px 14px;border-image-width:16px}
 .res{display:flex;align-items:center;gap:7px;white-space:nowrap;color:#dcc496}
 .res i{font-style:normal}
 .res b{font:28px/1 "Jersey 15",monospace;color:var(--bone);min-width:2.2ch}
@@ -67,7 +67,7 @@ dialog .main:active{border-image-source:url("../art/ui/main-down.png")}
 @media(max-width:700px){
 body{font-size:20px}
 #top{flex-wrap:wrap}
-#top{gap:2px}#stock{gap:5px;border-width:10px 8px}#tribeBtn{border-width:10px 9px}#lazy{position:absolute;left:-6px;bottom:-16px;padding:1px 5px}
+#top{gap:2px}#stock{gap:5px;border-width:10px 8px}#tribeBtn{border-width:10px 9px}#penBox{position:fixed;right:134px;top:214px;border-width:10px 10px}#lazy{position:absolute;left:-6px;bottom:-16px;padding:1px 5px}
 .res{gap:4px}.res i,#who i{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .res b{font-size:24px;min-width:0}.res .ico{width:24px;height:24px}
 #menuBtn{position:fixed;right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));padding:0;border-width:14px 12px}
