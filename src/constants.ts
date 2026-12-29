@@ -1,20 +1,20 @@
 // All numbers that shape how the game feels. Debug controls change them live.
 export const DEFAULTS = {
   gathererSpeed: 2.8, hunterSpeed: 3.0, scoutSpeed: 3.9, babySpeed: 2.2,
-  gathererHp: 45, hunterHp: 75, scoutHp: 55,
+  gathererHp: 45, hunterHp: 75, guardHp: 95, scoutHp: 55,
   gathererDamage: 4, hunterDamage: 11, wildPower: .6,
   hunterRange: 4.6, meleeRange: 1.3,
   windUp: 0.3, attackEvery: 1.1,
   gatherFood: 1.6, gatherWood: 1.3, gatherStone: 1.0, carry: 10,
   hatchTime: 25, tameTime: 3, tameFood: 20, babyStays: 80, nestFades: 20, kinSight: 10, scaredFor: 5, teamSight: 9, blocks: 6.5, packSight: 26, haul: 60, haulFrom: 7, grassBack: 150, growTime: 20,
   firstRaid: 480, raidEvery: 200, tribeNear: 112,
-  idleWork: 12, seesDanger: 6.5, runs: 1.2, guardSight: 5.5, guardChase: 15, fireLight: 6.5,
+  idleWork: 12, seesDanger: 6.5, runs: 1.2, guardSight: 5.5, guardChase: 15, guardSees: 20, guardReach: 18, guardWarns: 20, guardShield: .65, fireLight: 6.5,
   familyTime: 5, childChance: .08, childGrow: 25, breedTime: 6,
   shamanChance: .06, shamanGrows: .02, shamanMax: .2, shamanHeals: 2, shamanReach: 5, ritualFood: 40, ritualTime: 6, ritualWorks: .5, ritualRest: 300, calmRest: 240, calmReach: 11, calmTime: 14, spiritRest: 600, spiritReach: 14, spiritTime: 6, teaches: .08, skillMax: .2, senseSky: 20, senseRaid: 15, perTent: 4, perPen: 4, tribeTrain: 36, tribeGrow: 120, tribeEgg: 420,
   dayLength: 600, sunLasts: 240, rainLasts: 90,
   farmGrows: 1.4, farmHolds: 90, treeGrow: 300, berryGrow: 240, seedsPerTree: 2, berriesPerSeed: 60, plantTime: 1.6, farmerSpeed: 1.6, farmerSees: 6, searchTime: 2.5, fishFood: 1.1, fishCarry: 24, fishFar: 45, findChance: .12, scoutStops: 8,
   herdEvery: 120, herdWalks: 8, preySight: 3.8, meatSpeed: 5, meatCarry: 20, meatStays: 180, bodyFades: 2.3, makeTime: 8, towerRange: 3,
-  seeFire: 15, seeTower: 19, seeBuilding: 8, seeUnit: 9, seeScout: 14, seeFlying: 15,
+  seeFire: 15, seeTower: 19, seeBuilding: 8, seeUnit: 9, seeScout: 14, seeGuard: 12, seeFlying: 15,
 };
 export const K = { ...DEFAULTS };
 export type Cost = { food: number; wood: number; stone: number };

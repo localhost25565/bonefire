@@ -34,11 +34,12 @@ With nobody selected you see **Build**, **Bag** and, with two tamed dinosaurs of
 | Gather | N | Gatherers | They gather what you have least of |
 | Farm | N | Farmers | They work on a farm |
 | Fish | N | Fishers | They go to the closest water you have seen |
+| Guard | N | Guards | They go back to guarding your camp |
 | Hunt | N | Hunters | They hunt the closest prey you can see, and go on |
 | Explore | N | Scouts | They explore until you tell them to stop |
 | Call rain or Call sun, Spirit fire, Calm | N for the first | A shaman | The [rituals](people.md#the-shaman) |
 | Job | J | People | Changes their job. Not during a raid |
-| Ride, Climb, Get down | V | Dinosaurs or towers | Sends a hunter up or down |
+| Ride, Climb, Get down | V | Dinosaurs or towers | Sends a hunter or guard up or down |
 | Call out | V | A tent with people in it | Sends them back out |
 | Turn | R | Tents, pens, farms, towers and gates | Turns what you are about to build, or a finished building. A finished gate cannot be turned |
 | Remove | Delete | Buildings | Takes them down and gives half the cost back |
