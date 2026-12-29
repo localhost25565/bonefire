@@ -42,6 +42,7 @@ With nobody selected you see **Build**, **Bag** and, with two tamed dinosaurs of
 | Ride, Climb, Get down | V | Dinosaurs or towers | Sends a hunter or guard up or down |
 | Call out | V | A tent with people in it | Sends them back out |
 | Turn | R | Tents, pens, farms, towers and gates | Turns what you are about to build, or a finished building. A finished gate cannot be turned |
+| Spikes | Y | Walls without spikes | Adds [spikes](buildings.md) to that wall and all walls joined to it |
 | Remove | Delete | Buildings | Takes them down and gives half the cost back |
 
 The **Tribe** button (T) at the top has four more:

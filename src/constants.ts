@@ -13,7 +13,7 @@ export const DEFAULTS = {
   shamanChance: .06, shamanGrows: .02, shamanMax: .2, shamanHeals: 2, shamanReach: 5, ritualFood: 40, ritualTime: 6, ritualWorks: .5, ritualRest: 300, calmRest: 240, calmReach: 11, calmTime: 14, spiritRest: 600, spiritReach: 14, spiritTime: 6, teaches: .08, skillMax: .2, senseSky: 20, senseRaid: 15, perTent: 4, perPen: 4, tribeTrain: 36, tribeGrow: 120, tribeEgg: 420,
   dayLength: 600, sunLasts: 240, rainLasts: 90,
   farmGrows: 1.4, farmHolds: 90, treeGrow: 300, berryGrow: 240, seedsPerTree: 2, berriesPerSeed: 60, plantTime: 1.6, farmerSpeed: 1.6, farmerSees: 6, searchTime: 2.5, fishFood: 1.1, fishCarry: 24, fishFar: 45, findChance: .12, scoutStops: 8,
-  herdEvery: 120, herdWalks: 8, preySight: 3.8, meatSpeed: 5, meatCarry: 20, meatStays: 180, bodyFades: 2.3, makeTime: 8, towerRange: 3,
+  herdEvery: 120, herdWalks: 8, preySight: 3.8, meatSpeed: 5, meatCarry: 20, meatStays: 180, bodyFades: 2.3, makeTime: 8, towerRange: 3, spikeHurts: 6, spikeShield: .7,
   seeFire: 15, seeTower: 19, seeBuilding: 8, seeUnit: 9, seeScout: 14, seeGuard: 12, seeFlying: 15,
 };
 export const K = { ...DEFAULTS };
@@ -24,12 +24,13 @@ export const COST: Record<string, Cost> = {
   hut: { food: 0, wood: 50, stone: 0 },
   pen: { food: 0, wood: 40, stone: 20 },
   wall: { food: 0, wood: 5, stone: 0 },
+  spikes: { food: 0, wood: 3, stone: 0 },
   gate: { food: 0, wood: 25, stone: 10 },
   farm: { food: 0, wood: 40, stone: 0 },
   tower: { food: 0, wood: 45, stone: 15 },
 };
 /** Seconds one gatherer needs to build it. */
-export const BUILD: Record<string, number> = { hut: 12, pen: 12, wall: 2.2, gate: 6, farm: 9, tower: 12 };
+export const BUILD: Record<string, number> = { hut: 12, pen: 12, wall: 2.2, spikes: 1.6, gate: 6, farm: 9, tower: 12 };
 /** What the tribe can make from a hunt. Everything but the saddle is made once and helps everyone. */
 export type Item = "spears" | "armor" | "clothes" | "tools" | "saddle";
 export const MAKE: Record<Item, { name: string; does: string; hide: number; bone: number; wood: number; stone: number }> = {
