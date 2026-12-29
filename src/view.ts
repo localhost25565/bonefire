@@ -20,7 +20,7 @@ float L=dot(a,vec3(.3,.59,.11)),g=pow(L,.6);vec2 q=mod(floor(v*s),2.);float b=(q
 float n=14.,k=max(floor(g*n+b*.55+.5)/n,.05);a*=clamp(pow(k,1./.6)/max(L,.01),.4,1.9);
 float z=texture2D(d,p).r,e=0.;vec2 o=1./s;e=max(e,z-texture2D(d,p+vec2(o.x,0.)).r);e=max(e,z-texture2D(d,p-vec2(o.x,0.)).r);e=max(e,z-texture2D(d,p+vec2(0.,o.y)).r);e=max(e,z-texture2D(d,p-vec2(0.,o.y)).r);
 if(e*range>.85)a=a*.45+vec3(.02,.015,.025);
-vec3 w=eye+ax*(p.x*2.-1.)+ay*(p.y*2.-1.)+az*(1.+z*range);float lit=clamp(floor(texture2D(fog,w.xz/size).r*5.+b+.5)/5.,0.,1.);a=mix(vec3(.05,.045,.06),a,lit);
+vec3 w=eye+ax*(p.x*2.-1.)+ay*(p.y*2.-1.)+az*(1.+z*range);vec2 f=w.xz/size,off=abs(f-clamp(f,0.,1.))*size;float lit=clamp(floor(texture2D(fog,f).r*max(0.,1.-max(off.x,off.y)/2.)*5.+b+.5)/5.,0.,1.);a=mix(vec3(.05,.045,.06),a,lit);
 gl_FragColor=vec4(floor(a*31.+.5)/31.,1.);}`,
 };
 
@@ -182,7 +182,7 @@ export class View {
     const d = this.to - this.yaw; if (Math.abs(d) < .004 || this.calm) { this.to %= Math.PI * 2; this.yaw = this.to; } else this.yaw += d * Math.min(1, dt * 11);
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw); this.right = { x: c, z: -s }; this.down = { x: s, z: c }; this.lean.value.set(c, s);
   }
-  /** Clears the dark where your tribe has been, and tells the last shader where the camera is. */
+  /** Clears the dark where your tribe has been, and tells the last shader where the camera is. Past the edge of the map it fades to dark, or the last row of tiles would light up a strip that never ends. */
   private clear(dt: number, now = this.calm) {
     const seen = this.sim.seen, by = now ? 255 : Math.max(1, Math.round(dt * 420)); let changed = now; for (let i = 0; i < seen.length; i++) { const to = seen[i] ? 255 : 0; if (this.lit[i] !== to) { this.lit[i] = Math.min(to, this.lit[i]! + by); changed = true; } } if (changed) this.fog.needsUpdate = true;
     const u = this.post.uniforms, c = this.cam; u.eye!.value.copy(c.position); c.matrixWorld.extractBasis(u.ax!.value, u.ay!.value, u.az!.value); u.ax!.value.multiplyScalar(c.right); u.ay!.value.multiplyScalar(c.top); u.az!.value.negate();
