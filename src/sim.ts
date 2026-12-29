@@ -25,7 +25,7 @@ type OrderType = "ride" | "guard" | "plant" | "idle" | "move" | "gather" | "retu
 export type Genes = { size: number; quick: number; tint: number };
 export type Egg = { left: number; species: Species; genes?: Genes };
 /** Everyone who ever lived in your tribe, so the family tree can remember them. */
-export type Person = { name: string; girl: boolean; mum: number; dad: number; born: number; died: number; grown: boolean; /** Their latest job. Children have none yet. */ job?: Job };
+export type Person = { name: string; girl: boolean; mum: number; dad: number; born: number; died: number; grown: boolean; /** Founders are 0, their children 1, and so on. */ gen: number; /** Their latest job. Children have none yet. */ job?: Job };
 export type Ent = {
   id: number; kind: Kind; team: number; x: number; z: number; hp: number; max: number; dir: number;
   order: OrderType; target: number; path: [number, number][]; repath: number; goalX: number; goalZ: number;
@@ -91,7 +91,7 @@ export class Sim {
     this.explore(); this.events = [];
   }
   save() { const { events: _, ents, grid, seen, ...rest } = this; return JSON.stringify({ v: SAVE, ...rest, ents: [...ents.values()], grid: grid.join(""), seen: seen.join("") }); }
-  static load(text: string) { const { v, ents, grid, seen, stumps: _, ...rest } = JSON.parse(text); if (v !== SAVE) throw new Error(`made by another version (${v})`); const s = new Sim(rest.seed); Object.assign(s, rest); s.ents = new Map((ents as Ent[]).map(e => [e.id, { ...e, stuck: e.stuck ?? 0, on: e.on ?? 0, rider: e.rider ?? 0, saddle: !!e.saddle, pack: e.pack ?? null, hunts: !!e.hunts, ...(e.kind === "berry" && e.left < 1 ? { left: 120, progress: .02 } : {}), girl: !rest.freeJobs && isPerson(e) ? e.kind === "gatherer" : e.girl }])); s.freeJobs = true; for (const p of s.people) if (p.grown) p.job ??= p.girl ? "gatherer" : "hunter"; s.grid = Uint8Array.from(grid as string, Number); if (seen) s.seen = Uint8Array.from(seen as string, Number); else { s.explore(); s.events = []; } return s; }
+  static load(text: string) { const { v, ents, grid, seen, stumps: _, ...rest } = JSON.parse(text); if (v !== SAVE) throw new Error(`made by another version (${v})`); const s = new Sim(rest.seed); Object.assign(s, rest); s.ents = new Map((ents as Ent[]).map(e => [e.id, { ...e, stuck: e.stuck ?? 0, on: e.on ?? 0, rider: e.rider ?? 0, saddle: !!e.saddle, pack: e.pack ?? null, hunts: !!e.hunts, ...(e.kind === "berry" && e.left < 1 ? { left: 120, progress: .02 } : {}), girl: !rest.freeJobs && isPerson(e) ? e.kind === "gatherer" : e.girl }])); s.freeJobs = true; for (const p of s.people) if (p.grown) p.job ??= p.girl ? "gatherer" : "hunter"; for (const p of s.people) p.gen ??= p.mum >= 0 ? 1 + Math.max(s.people[p.mum]!.gen, s.people[p.dad]!.gen) : p.born > 0 ? 1 : 0; s.grid = Uint8Array.from(grid as string, Number); if (seen) s.seen = Uint8Array.from(seen as string, Number); else { s.explore(); s.events = []; } return s; }
   /** Has your tribe been close enough to see this place? */
   knows(e: { x: number; z: number }) { const c = (v: number) => Math.max(0, Math.min(SIZE - 1, v | 0)); return this.seen[c(e.z) * SIZE + c(e.x)] === 1; }
   /** Everyone in your tribe lights up the land around them. */
@@ -113,9 +113,12 @@ export class Sim {
   cap(team: number) { return K.perTent * this.list(e => e.team === team && e.kind === "hut" && e.progress >= 1).length; }
   free(x: number, z: number, team = -9, swim = false) { const i = x | 0, j = z | 0, g = this.grid[j * SIZE + i]; return x >= 1 && z >= 1 && x < SIZE - 1 && z < SIZE - 1 && (g === 0 || g === 3 + team || (swim && g === 1)); }
   private rename(girl: boolean) { const all = NAMES[girl ? 1 : 0]!, used = this.people.map(p => p.name), left = all.filter(n => !used.includes(n)); if (left.length) return left[this.rand() * left.length | 0]!; const n = all[this.rand() * all.length | 0]!; return `${n} ${["II", "III", "IV", "V", "VI", "VII", "VIII"][used.filter(u => u.startsWith(n)).length - 1] ?? used.length}`; }
-  private join(girl: boolean, mum = -1, dad = -1, job?: Job) { return this.people.push({ name: this.rename(girl), girl, mum, dad, born: this.t, died: 0, grown: !!job, job }) - 1; }
+  private join(girl: boolean, mum = -1, dad = -1, job?: Job, gen = 0) { return this.people.push({ name: this.rename(girl), girl, mum, dad, born: this.t, died: 0, grown: !!job, job, gen }) - 1; }
   /** Relatives share a parent or a grandparent. They never have children together. */
   related(a: number, b: number) { const up = (i: number, d: number): number[] => { const p = this.people[i]; return p ? [i, ...(d ? [...up(p.mum, d - 1), ...up(p.dad, d - 1)] : [])] : []; }, x = up(a, 2); return up(b, 2).some(i => x.includes(i)); }
+
+  /** Only two people of the same age group, who are not family, have children together. */
+  private match(a: Ent, b: Ent) { return this.people[a.who]?.gen === this.people[b.who]?.gen && !this.related(a.who, b.who); }
 
   add(kind: Kind, team: number, x: number, z: number, more: Partial<Ent> = {}): Ent {
     const hp = ({ gatherer: K.gathererHp, hunter: K.hunterHp, dino: DINO[more.species ?? "raptor"].hp, baby: 30, child: 30, fire: 420, hut: 200, pen: 160, wall: 150, gate: 240, farm: 90, tower: 220 } as Record<string, number>)[kind] ?? 1;
@@ -146,7 +149,7 @@ export class Sim {
     this.add("fire", PLAYER, bx, bz); this.add("fire", ENEMY, ex, ez);
     const camp = (kind: Kind, x: number, z: number) => { for (const [X, Z] of [[bx + x, bz + z], [ex - x, ez - z]] as const) if (this.free(X, Z)) this.add(kind, WILD, X, Z); }; // both camps start with the same things around them
     const a0 = r() * 6.28;
-    const tx = Math.cos(a0 + 4.95) * 5.6, tz = Math.sin(a0 + 4.95) * 5.6; this.add("hut", PLAYER, bx + tx, bz + tz); this.add("hut", ENEMY, ex - tx, ez - tz);
+    const tx = Math.cos(a0 + 4.95) * 5.6, tz = Math.sin(a0 + 4.95) * 5.6; this.add("hut", PLAYER, bx + tx, bz + tz); this.add("hut", ENEMY, ex - tx, ez - tz); const ux = Math.cos(a0 + 3.6) * 6, uz = Math.sin(a0 + 3.6) * 6; this.add("hut", PLAYER, bx + ux, bz + uz); // six people need two tents
     for (let i = 0; i < 4; i++) camp("berry", Math.cos(a0 + i * .28) * 6.5, Math.sin(a0 + i * .28) * 6.5);
     for (let i = 0; i < 3; i++) camp("rock", Math.cos(a0 + 2.3 + i * .32) * 8, Math.sin(a0 + 2.3 + i * .32) * 8);
     // nests: two close ones with one guard, the others farther out
@@ -168,11 +171,11 @@ export class Sim {
     for (let k = 0; k < 500; k++) { const X = this.rr(6, S - 6), Z = this.rr(6, S - 6); if (across(X, Z) * -side < 8 || Math.hypot(X - bx, Z - bz) < 34 || Math.hypot(X - ex, Z - ez) < 17 || X < 6 || Z < 6 || X > S - 6 || Z > S - 6 || !this.free(X, Z) || !this.free(X + 2, Z) || !this.free(X - 2, Z) || !pool(X, Z) || nests.some(n => Math.hypot(n[0] - X, n[1] - Z) < 8 || Math.hypot(S - n[0] - X, S - n[1] - Z) < 8)) continue; nests.push([X, Z]); this.nest("boa", X, Z, 1, 1); break; } // one Titanoboa on the other side, always by the water
     const clear = (x: number, z: number, q = 1) => ([[x, z], [S - x, S - z]] as const).every(([X, Z]) => Math.hypot(X - bx, Z - bz) > 9.5 * q && Math.hypot(X - ex, Z - ez) > 9.5 * q && Math.hypot(X - bx - tx, Z - bz - tz) > 5 && Math.hypot(X - ex + tx, Z - ez + tz) > 5 /* no trees in front of a tent */) && !nests.some(n => Math.hypot(n[0] - x, n[1] - z) < 4 || Math.hypot(S - n[0] - x, S - n[1] - z) < 4);
     const grove = (x: number, z: number, n: number, sp: number) => { for (let i = 0; i < n; i++) { const X = Math.floor(x + this.rr(-sp, sp)) + .5, Z = Math.floor(z + this.rr(-sp, sp)) + .5; if (clear(X, Z, .8)) both("tree", X, Z); } };
-    for (let i = 0; i < 16; i++) { const x = Math.floor(Math.cos(a0 + 4) * 11 + this.rr(-3, 3)), z = Math.floor(Math.sin(a0 + 4) * 11 + this.rr(-3, 3)); if (Math.hypot(x, z) > 7.6 && Math.hypot(x - tx, z - tz) > 5 && clear(bx + x, bz + z, 0)) camp("tree", x, z); }
+    for (let i = 0; i < 16; i++) { const x = Math.floor(Math.cos(a0 + 4) * 11 + this.rr(-3, 3)), z = Math.floor(Math.sin(a0 + 4) * 11 + this.rr(-3, 3)); if (Math.hypot(x, z) > 7.6 && Math.hypot(x - tx, z - tz) > 5 && Math.hypot(x - ux, z - uz) > 5 && clear(bx + x, bz + z, 0)) camp("tree", x, z); }
     const wood = { valley: [70, 6, 15, 3.2], plains: [44, 3, 9, 3.8], jungle: [100, 8, 17, 3.4] }[this.land]!; for (let i = 0; i < wood[0]!; i++) { const x = this.rr(3, S - 3), z = this.rr(3, S - 3); if (along(x, z) > 0 && clear(x, z)) grove(x, z, this.rr(wood[1]!, wood[2]!) | 0, wood[3]!); }
     for (let i = 0; i < 22; i++) { const x = this.rr(4, S - 4), z = this.rr(4, S - 4); if (along(x, z) > 3 && clear(x, z)) { both("berry", x, z); both("berry", x + 1.6, z + .5); } const X = this.rr(4, S - 4), Z = this.rr(4, S - 4); if (along(X, Z) > 3 && clear(X, Z)) both("rock", X, Z); }
-    // each tribe starts with one gatherer and one hunter
-    this.add("gatherer", PLAYER, bx - 1.2, bz + 2.6, { dir: 1.2, girl: true, who: this.join(true, -1, -1, "gatherer") }); this.add("hunter", PLAYER, bx + 1.2, bz + 2.6, { dir: 1.9, who: this.join(false, -1, -1, "hunter") });
+    // you start with six people who are not family: three women and three men, three gatherers and three hunters
+    for (let i = 0; i < 6; i++) { const girl = i % 2 === 0, job: Job = i < 3 ? "gatherer" : "hunter"; this.add(job, PLAYER, bx + (i - 2.5) * .95, bz + 2.7 + i % 2 * .8, { dir: 1.2 + i * .15, girl, who: this.join(girl, -1, -1, job) }); }
     this.add("gatherer", ENEMY, ex - 1.2, ez + 2.6, { girl: true }); this.add("hunter", ENEMY, ex + 1.2, ez + 2.6);
     this.fire(ENEMY)!.eggs = [{ left: K.tribeEgg, species: "raptor" }, { left: K.tribeEgg * 3, species: "trike" }, { left: 1e6, species: "anky" }]; // the tribe hatches the first two in time, and you can take any of them
   }
@@ -255,7 +258,7 @@ export class Sim {
     if (c.t === "family" || c.t === "breed") {
       const family = c.t === "family", place = this.list(e => e.team === team && e.kind === (family ? "hut" : "pen") && e.progress >= 1 && !e.eggs.length && !this.list(u => u.order === "breed" && u.target === e.id).length), ready = (f: (e: Ent) => boolean) => this.list(e => e.team === team && f(e) && !e.hasEgg && !e.on && !e.rider && !["family", "breed", "attack", "steal", "tame", "ride", "guard"].includes(e.order)).sort((a, b) => +c.ids.includes(b.id) - +c.ids.includes(a.id) || +(a.order !== "idle") - +(b.order !== "idle") || a.id - b.id);
       if (!place.length) return family ? "Build a tent first" : this.list(e => e.team === team && e.kind === "pen" && e.progress >= 1).length ? "The pen already has an egg" : "Build a pen first"; if (this.pop(team) >= this.cap(team)) return "Build a tent for more room";
-      let a: Ent | undefined, b: Ent | undefined, paired = true; if (family) { const all = ready(isPerson), w = all.filter(e => e.girl), m = all.filter(e => !e.girl); const kids = (e: Ent, o?: Ent) => this.people.filter(p => e.who >= 0 && (p.mum === e.who || p.dad === e.who) && (!o || p.mum === o.who || p.dad === o.who)).length, near = (e: Ent) => c.ids.includes(e.id) ? -99 : kids(e); w.sort((p, q) => near(p) - near(q)); m.sort((p, q) => near(p) - near(q)); for (const p of w) { b = m.find(q => !this.related(p.who, q.who) && kids(p, q) < 4); if (b) { a = p; break; } } if (!a) { paired = false; [a, b] = all.sort((p, q) => near(p) - near(q)); } } else { const r = ready(e => e.kind === "dino"); a = r.find(p => r.some(q => q !== p && q.species === p.species)); b = r.find(q => q !== a && q.species === a?.species); } if (!a || !b) return family ? "Everyone is busy. It takes two free people" : "It takes two free adult animals of the same kind";
+      let a: Ent | undefined, b: Ent | undefined, paired = true; if (family) { const all = ready(isPerson), w = all.filter(e => e.girl), m = all.filter(e => !e.girl); const kids = (e: Ent, o?: Ent) => this.people.filter(p => e.who >= 0 && (p.mum === e.who || p.dad === e.who) && (!o || p.mum === o.who || p.dad === o.who)).length, near = (e: Ent) => c.ids.includes(e.id) ? -99 : kids(e); w.sort((p, q) => near(p) - near(q)); m.sort((p, q) => near(p) - near(q)); for (const p of w) { b = m.find(q => this.match(p, q) && kids(p, q) < 4); if (b) { a = p; break; } } if (!a) { paired = false; [a, b] = all.sort((p, q) => near(p) - near(q)); } } else { const r = ready(e => e.kind === "dino"); a = r.find(p => r.some(q => q !== p && q.species === p.species)); b = r.find(q => q !== a && q.species === a?.species); } if (!a || !b) return family ? "Everyone is busy. It takes two free people" : "It takes two free adult animals of the same kind";
       const cost = COST[family ? "child" : "egg"]!; if (this.res[team]!.food < cost.food) return "Not enough food"; const spot = place.sort((p, q) => dist(p, a) - dist(q, a))[0]!; // paid when it happens, so nothing is lost if they are interrupted
       for (const e of [a, b]) { e.back = e.order === "gather" ? e.target : e.order === "return" ? e.home || e.back : 0; this.order(e, c.t, spot.id); e.adopt = family && !paired; } a.mate = b.id; b.mate = a.id; return "";
     }
@@ -464,8 +467,9 @@ export class Sim {
   private resume(e: Ent) { e.mate = 0; const b = this.get(e.back); if (e.kind === "gatherer" && b && GIVES[b.kind]) this.order(e, "gather", b.id); else this.idle(e); }
   /** Girl or boy is a coin toss, but never more than three of the same in a row. */
   private birth(team: number, x: number, z: number, from: number[] = []) {
+    const gen = from.length ? 1 + Math.max(...from.map(i => this.people[i]?.gen ?? 0)) : Math.max(1, ...this.list(e => e.team === team && e.who >= 0).map(e => this.people[e.who]!.gen)); // someone who joins is as old as the youngest
     let girl = this.rand() < .5; const run = this.luck[team]!; if (run >= 3) girl = false; if (run <= -3) girl = true; this.luck[team] = girl ? Math.max(1, run + 1) : Math.min(-1, run - 1);
-    const own = team === PLAYER, who = own ? this.join(girl, from[0], from[1]) : -1, name = this.people[who]?.name; this.add("child", team, x, z, { girl, who }); this.events.push({ t: "born", x, z, team, kind: "child", text: !own ? undefined : from.length ? `A ${girl ? "girl" : "boy"} was born: ${name}` : `${name}, a ${girl ? "girl" : "boy"} from another tribe, joined you` });
+    const own = team === PLAYER, who = own ? this.join(girl, from[0], from[1], undefined, gen) : -1, name = this.people[who]?.name; this.add("child", team, x, z, { girl, who }); this.events.push({ t: "born", x, z, team, kind: "child", text: !own ? undefined : from.length ? `A ${girl ? "girl" : "boy"} was born: ${name}` : `${name}, a ${girl ? "girl" : "boy"} from another tribe, joined you` });
   }
   private lay(pen: Ent, a: Ent, b: Ent) { // the young one lands between its parents, a little better or worse
     const mix = (k: keyof Genes, wide: number, lo: number, hi: number, up = 0) => Math.max(lo, Math.min(hi, (a.genes[k] + b.genes[k]) / 2 + up + this.rr(-wide, wide)));
