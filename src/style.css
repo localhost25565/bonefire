@@ -30,7 +30,7 @@ button:focus-visible{outline:3px solid transparent;z-index:1;filter:brightness(1
 #log .bad{border-image-source:url("../art/ui/main.png")}
 #mapBox{position:absolute;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));border:16px solid transparent;border-image:url("../art/ui/frame.png") 8 fill/16px/0 repeat;image-rendering:pixelated}
 #map{display:block;width:160px;height:160px;box-shadow:0 0 0 2px #140b08;image-rendering:pixelated;cursor:inherit;touch-action:none}
-#turnBtn{position:absolute;right:-16px;bottom:calc(100% + 20px);padding:0;border-width:8px 10px 10px;border-image-width:16px}
+#turnBtn{position:absolute;right:-16px;bottom:calc(100% + 18px);padding:0;border-width:7px 8px 9px;border-image-width:12px}#turnBtn .ico{display:block;width:40px;height:30px}
 #bar{position:absolute;left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));max-width:calc(100% - 216px);pointer-events:none}
 #who{margin:0 0 4px;display:inline-flex;gap:16px;border-width:10px 16px;border-image-width:16px}
 #who span{display:flex;gap:6px;align-items:center;white-space:pre}#who i{font-style:normal;margin-left:-6px}

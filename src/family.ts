@@ -11,7 +11,7 @@ export function familyTree(sim: Sim, visit: (who: number) => void) {
     for (const i of sorted) { if (out.includes(i)) continue; out.push(i); for (const q of partners(i)) if (sorted.includes(q) && !out.includes(q)) out.push(q); }
     const line = document.createElement("div"); line.className = "gen"; out.forEach((i, k) => {
       place.set(i, k / Math.max(1, out.length - 1)); const p = P[i]!, b = document.createElement("button"), n = document.createElement("b"), t = document.createElement("small"), pic = icon(p.girl ? "person" : "man", 2); n.textContent = p.name; t.textContent = p.died ? `Died, ${Math.floor(p.died / 60)} min` : !p.grown ? (p.girl ? "Girl" : "Boy") : p.job === "gatherer" ? "Gatherer" : "Hunter"; b.append(pic, n, t);
-      const from = p.mum >= 0 ? `, child of ${P[p.mum]!.name} and ${P[p.dad]!.name}` : i > 1 ? ", from another tribe" : ""; b.setAttribute("aria-label", `${p.name}, ${t.textContent}${from}`); if (from) b.title = from.slice(2); if (p.died) { b.className = "dead"; b.setAttribute("aria-disabled", "true"); } else b.onclick = () => visit(i); line.append(b); cards.set(i, b);
+      const from = p.mum >= 0 ? `, child of ${P[p.mum]!.name} and ${P[p.dad]!.name}` : i > 1 ? ", from another tribe" : ""; b.setAttribute("aria-label", `${p.name}, ${t.textContent}${from}`); if (p.died) { b.className = "dead"; b.setAttribute("aria-disabled", "true"); } else b.onclick = () => visit(i); line.append(b); cards.set(i, b);
     }); inner.append(line);
   }
   const draw = () => {
