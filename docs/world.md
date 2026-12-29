@@ -19,6 +19,6 @@ It is sunny for about 4 minutes, then it rains or snows for about a minute and a
 | Weather | What happens |
 | --- | --- |
 | Rain | Plants grow twice as fast. The fire gives less light, and Titanoboa hunts further from its nest |
-| Snow | Plants stop growing. People and most animals are slower, and dire wolves come |
+| Snow | Plants stop growing. People and most animals are slower, and dire wolves come, often with mammoths |
 
 In both, people go into the tents if there is room.

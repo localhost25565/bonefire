@@ -123,7 +123,7 @@ export class Sim {
   res: Cost[] = [{ food: 120, wood: 90, stone: 0 }];
   seed: number; wave = 0; nextRaid = K.firstRaid; raider = 0; people: Person[] = []; private luck = [0]; private joined = -1; private slept = -1; /** Children who grew up since the tribe last had a shaman. */ private hope = 0; /** When the next ritual is possible. All rituals share this. */ ritualAt = 0; /** The fire flares until this time. */ flare = 0; /** The weather a shaman feels coming. */ private omen: Sky | null = null; /** A raid is going on. Checked a few times a second. */ #alarm = false; private warned = false;
   /** Rain and snow go smoothly from 0 to 1, for both tribes at once. */
-  sky: Sky = "sun"; skyLeft = 180; rain = 0; snow = 0;
+  /** The last night a Smilodon could come. */ prowled = 0; sky: Sky = "sun"; skyLeft = 180; rain = 0; snow = 0;
   stats = { hatched: 0, tamed: 0, stolen: 0, lostEggs: 0 };
   /** Seeds each tribe owns, and the places where they still have to be planted. */
   bag: Record<Seed, number>[] = [{ tree: 2, berry: 0 }]; plots: Plot[] = []; planted = 0; private picked = [0];
@@ -436,16 +436,21 @@ export class Sim {
   /** Your shaman, if you have one. There is never more than one. */
   shaman() { return this.list(e => e.team === PLAYER && e.kind === "shaman")[0]; }
   private weather() {
-    this.skyLeft -= TICK; if (this.skyLeft <= 0) this.change(this.sky !== "sun" ? "sun" : this.omen ?? this.nextSky());
+    this.prowl(); this.skyLeft -= TICK; if (this.skyLeft <= 0) this.change(this.sky !== "sun" ? "sun" : this.omen ?? this.nextSky());
     if (this.sky === "sun" && !this.omen && this.skyLeft < K.senseSky) { const s = this.shaman(); if (s) { this.omen = this.nextSky(); this.events.push({ t: "msg", x: s.x, z: s.z, text: `${this.people[s.who]?.name} feels ${this.omen} coming` }); } }
     const slide = (now: number, on: boolean, up: number, down: number) => Math.max(0, Math.min(1, now + (on ? TICK / up : -TICK / down))); this.rain = slide(this.rain, this.sky === "rain", 9, 11); this.snow = slide(this.snow, this.sky === "snow", 22, 26);
   }
-  change(sky: Sky) { this.omen = null; this.sky = sky; this.skyLeft = sky === "sun" ? K.sunLasts * this.rr(.75, 1.25) * (this.land === "plains" ? 1.4 : 1) : K.rainLasts * this.rr(.75, 1.25); this.events.push({ t: "sky", x: 0, z: 0, text: sky === "rain" ? "Rain! Your people go inside. Plants grow faster, and Titanoboa roams" : sky === "snow" ? "Snow! Your people go inside. Dire wolves are hunting" : "The sky is clear again" }); if (sky === "snow") this.packs(); }
-  /** A pack comes for your camp. It brings a pup that can be tamed. */
-  private packs() {
-    const f = this.fire(PLAYER); if (!f) return; const near = (x: number, z: number) => this.list(e => (e.kind === "nest" || isBuilding(e) || (isUnit(e) && e.team !== WILD)) && dist(e, { x, z }) < 9).length > 0;
-    for (let k = 0; k < 200; k++) { const a = this.rr(0, 6.28), d = this.rr(24, 34), x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d; if (!this.free(x, z) || near(x, z)) continue;
-      const den = { x, z }; let first = 0; for (let i = 0; i < (this.t > 900 ? 3 : 2); i++) { const w = this.add("dino", WILD, x + (i - .5) * .9, z + (i % 2) * .8, { species: "wolf", den }); first ||= w.id; } this.add("baby", WILD, x, z + 1.4, { species: "wolf", home: first, genes: { size: this.rr(.9, 1.12), quick: this.rr(.9, 1.12), tint: this.rr(-.6, .6) } }); return; }
+  change(sky: Sky) { this.omen = null; this.sky = sky; this.skyLeft = sky === "sun" ? K.sunLasts * this.rr(.75, 1.25) * (this.land === "plains" ? 1.4 : 1) : K.rainLasts * this.rr(.75, 1.25); this.events.push({ t: "sky", x: 0, z: 0, text: sky === "rain" ? "Rain! Your people go inside. Plants grow faster, and Titanoboa roams" : sky === "snow" ? "Snow! Your people go inside. Dire wolves are hunting" : "The sky is clear again" }); if (sky === "snow") { this.visit("wolf", this.t > 900 ? 3 : 2, 24, 34); if (this.rand() < K.mammothsCome && this.visit("mammoth", 2, 20, 30)) this.events.push({ t: "msg", x: 0, z: 0, text: "Mammoths come with the snow. They are peaceful, but they protect their calf" }); } }
+  /** On some nights a Smilodon hunts around your camp, but never on the first. */
+  private prowl() { const now = Math.floor(this.t / K.dayLength + .12); if (this.night < .5 || this.prowled === now) return; this.prowled = now; if (now > 0 && this.rand() < K.smilodonComes && this.visit("smilodon", 1, 15, 24)) this.events.push({ t: "msg", x: 0, z: 0, text: "A Smilodon hunts near your camp tonight. Stay close to the fire" }); }
+  /** Is it time for an animal that only visits to go home? */
+  private leaves(e: Ent) { return !!e.den && (e.species === "smilodon" ? this.night < .2 : !!DINO[e.species].winter && this.sky !== "snow" && this.snow < .4); }
+  /** Animals without a nest come close to your camp for a while. They bring a young one that can be tamed. */
+  private visit(species: Species, n: number, from: number, to: number) {
+    const f = this.fire(PLAYER); if (!f) return false; const wide = DINO[species].r * 1.5; const near = (x: number, z: number) => this.list(e => (e.kind === "nest" || isBuilding(e) || (isUnit(e) && e.team !== WILD)) && dist(e, { x, z }) < 9).length > 0;
+    for (let k = 0; k < 200; k++) { const a = this.rr(0, 6.28), d = this.rr(from, to), x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d; if (!this.free(x, z) || near(x, z)) continue;
+      const den = { x, z }; let first = 0; for (let i = 0; i < n; i++) { const w = this.add("dino", WILD, x + (i - (n - 1) / 2) * wide, z + (i % 2) * wide, { species, den, roams: species === "mammoth" || undefined }); first ||= w.id; } this.add("baby", WILD, x, z + 1.4, { species, home: first, genes: { size: this.rr(.9, 1.12), quick: this.rr(.9, 1.12), tint: this.rr(-.6, .6) } }); return true; }
+    return false;
   }
   private craft() { const m = this.making; if (!m) return; m.left -= TICK; if (m.left > 0) return; this.making = null; if (m.item === "saddle") this.saddles[PLAYER]!++; else this.made[PLAYER]![m.item] = true; const f = this.fire(PLAYER); this.events.push({ t: "made", x: f?.x ?? 0, z: f?.z ?? 0, team: PLAYER, text: m.item === "saddle" ? "Saddle ready. Select a dinosaur and press Ride" : `${MAKE[m.item].name} ready: ${MAKE[m.item].does.toLowerCase()}` }); }
   private herd(x: number, z: number) { const n = this.rand() < .5 ? 2 : 3; for (let i = 0; i < n; i++) this.add("dino", WILD, x + (i - 1) * .9, z + (i % 2) * .8, { species: "dryo", den: { x, z } }); }
@@ -474,7 +479,7 @@ export class Sim {
   }
   /** Hunters close to a hunter who is fighting an animal join in. */
   private together() { const u = this.list(e => e.team === PLAYER && e.kind === "hunter" && !e.on), busy = u.filter(e => e.order === "attack"); for (const e of u) if (e.order === "idle" && !e.meet && !e.post && e.hp > e.max * .35) { const o = busy.find(o => dist(o, e) < K.teamSight && this.get(o.target)?.kind === "dino" && this.foe(e, this.get(o.target)!)); if (o) this.order(e, "attack", o.target, e.x, e.z, true); }
-    for (const e of this.list(e => e.team === PLAYER && e.kind === "dino" && e.species === "raptor" && e.order === "idle" && !e.post && !e.rider && !e.hasEgg && e.hp > e.max * .5)) { const o = busy.filter(o => { const t = this.get(o.target); return t?.kind === "dino" && !DINO[t.species].boss && this.foe(e, t) && dist(o, e) < K.packSight; }).sort((a, b) => dist(a, e) - dist(b, e))[0]; if (o) this.order(e, "attack", o.target, e.x, e.z, true); } // a Utahraptor hunts with them, but not a giant
+    for (const e of this.list(e => e.team === PLAYER && e.kind === "dino" && (e.species === "raptor" || e.species === "smilodon") && e.order === "idle" && !e.post && !e.rider && !e.hasEgg && e.hp > e.max * .5)) { const o = busy.filter(o => { const t = this.get(o.target); return t?.kind === "dino" && !DINO[t.species].boss && this.foe(e, t) && dist(o, e) < K.packSight; }).sort((a, b) => dist(a, e) - dist(b, e))[0]; if (o) this.order(e, "attack", o.target, e.x, e.z, true); } // a Utahraptor or a Smilodon hunts with them, but not a giant
   }
   /** Small herds wander close to your camp now and then. */
   private herds() {
@@ -571,7 +576,7 @@ export class Sim {
         if (t.team === PLAYER) { this.stats.lostEggs++; this.events.push({ t: "msg", x: e.x, z: e.z, text: "They stole an egg! Catch the thief" }); } if (own) this.order(e, "return", own.id); return;
       }
       case "tame": {
-        if (!t || t.team !== WILD || t.kind !== "baby") return this.idle(e); if (!this.approach(e, t, 1.3)) return; e.work += TICK; if (e.work < K.tameTime) return;
+        if (!t || t.team !== WILD || t.kind !== "baby") return this.idle(e); if (!this.approach(e, t, 1.3)) return; if (!e.work) for (const o of this.list(o => !!o.roams && o.species === t.species && o.order !== "attack" && !(o.calmed && o.calmed > this.t) && dist(o, t) < K.kinSight)) this.order(o, "attack", e.id); e.work += TICK; /* the herd protects its young */ if (e.work < K.tameTime) return;
         if (this.res[e.team]!.food >= K.tameFood && this.herdOf(e.team) < this.stalls(e.team)) { this.res[e.team]!.food -= K.tameFood; t.team = e.team; t.age = 0; if (e.team === PLAYER) this.stats.tamed++; this.events.push({ t: "tame", x: t.x, z: t.z, team: e.team, species: t.species }); } return this.idle(e);
       }
       case "build": {
@@ -595,8 +600,8 @@ export class Sim {
       case "attack": {
         if (!t || !this.foe(e, t)) { e.wind = 0; const c = e.kind === "hunter" && e.team === PLAYER && !this.nearest(e, 10, o => this.foe(e, o) && isUnit(o) && (o.team !== WILD || o.order === "attack")) && this.nearest(e, 9, o => o.kind === "carcass"); return c ? this.order(e, "gather", c.id) : this.idle(e); } // after a hunt, the meat comes home too
         if (e.kind === "guard" && e.auto && dist(e, e.post ?? own ?? e) > K.guardReach + 4) { e.wind = 0; return this.idle(e); } // the camp comes first
-        if (this.watches(e) && rival(t) && isUnit(t) && dist(e, t) > 5 && !e.rush && this.t - (e.rushed ?? -99) > 8) { e.rush = true; e.rushed = this.t; }
-        if (e.auto && dist(e, { x: e.goalX, z: e.goalZ }) > (this.watches(e) ? 26 : e.kind === "dino" && e.species === "raptor" ? 34 : 14)) return this.idle(e); this.fight(e, t); return;
+        if (((this.watches(e) && rival(t)) || this.jumps(e)) && isUnit(t) && dist(e, t) > (this.jumps(e) ? 3 : 5) && !e.rush && this.t - (e.rushed ?? -99) > 8) { e.rush = true; e.rushed = this.t; }
+        if (e.auto && dist(e, { x: e.goalX, z: e.goalZ }) > (this.watches(e) ? 26 : e.kind === "dino" && (e.species === "raptor" || e.species === "smilodon") ? 34 : 14)) return this.idle(e); this.fight(e, t); return;
       }
     }
   }
@@ -691,6 +696,7 @@ export class Sim {
   private hides(e: Ent) { return this.#alarm && e.team === PLAYER && !spears(e) && !(e.brave && e.brave > this.t); }
   /** From the horn until the raiders are gone: into the tents, or to the fire if they are full. A scout far away is safer there. */
   private alarm() { this.#alarm = this.raided; const own = this.fire(PLAYER); if (!own || !this.#alarm) return; for (const e of this.list(e => e.team === PLAYER && isPerson(e) && !e.on && !e.hasEgg && this.hides(e) && ["idle", "gather", "fish", "return", "build", "plant", "family", "move", "explore"].includes(e.order) && (e.order !== "explore" || dist(e, own) < 45))) { const back = this.job(e); this.order(e, "hide"); e.back = back; } }
+  private jumps(e: Ent) { return e.kind === "dino" && !!DINO[e.species].pounces; }
   /** Is it raining or snowing hard enough to go inside? */
   private wet(e: Ent) { return !e.meet && this.sky !== "sun" && this.rain + this.snow > .35 && !(e.brave && e.brave > this.t); }
   /** Gatherers, farmers, fishers and children rest at night, unless you give them an order that night. */
@@ -757,12 +763,12 @@ export class Sim {
     if (DINO[e.species].prey) return this.graze(e);
     if (e.calmed) { if (e.calmed > this.t) { if (e.order !== "idle") this.idle(e); e.wind = 0; e.moving = false; return; } e.calmed = undefined; }
     if (e.scared) { if (e.scared > this.t) { this.walk(e); return; } e.scared = undefined; const n = this.get(e.home) ?? e.den; return n ? this.order(e, "move", 0, n.x + this.rr(-1.8, 1.8), n.z + 1.6) : this.idle(e); }
-    if (e.roams) return this.roam(e); if (e.den && this.sky !== "snow" && this.snow < .4) { // the snow is melting: the pack goes home
-      if (!e.back) { e.back = this.t + 22; e.wind = 0; const f = this.fire(PLAYER) ?? e.den, d = dist(e, f) || 1; e.path = this.route(e, e.x + (e.x - f.x) / d * 40, e.z + (e.z - f.z) / d * 40, 3); } this.walk(e); if (!e.path.length || this.t > e.back) this.remove(e); return;
+    if (e.roams && (e.order === "attack" || !this.leaves(e))) return this.roam(e); if (this.leaves(e)) { // the snow is melting, or the night is over: they go home
+      if (!e.back) { e.back = this.t + 22; e.wind = 0; const f = this.fire(PLAYER) ?? e.den!, d = dist(e, f) || 1; e.path = this.route(e, e.x + (e.x - f.x) / d * 40, e.z + (e.z - f.z) / d * 40, 3); } this.walk(e); if (!e.path.length || this.t > e.back) this.remove(e); return;
     }
     const roam = swims(e) ? this.rain : 0, n: { x: number; z: number } | undefined = this.get(e.home) ?? e.den, safe = (o: { x: number; z: number }) => Object.values(this.hearths).some(id => { const f = this.ents.get(id); return f && dist(o, f) < this.light(); });
     if (e.order === "attack") { // chases a thief furthest, but fears the firelight
-      const t = this.get(e.target); if (!t || !this.foe(e, t) || safe(t) || (n && dist(e, n) > K.guardChase * (t.hasEgg ? 1.6 : 1 + .4 * roam))) { e.wind = 0; return n ? this.order(e, "move", 0, n.x + this.rr(-1.8, 1.8), n.z + 1.6) : this.idle(e); } return this.fight(e, t);
+      const t = this.get(e.target); if (!t || !this.foe(e, t) || safe(t) || (n && dist(e, n) > K.guardChase * (t.hasEgg ? 1.6 : 1 + .4 * roam))) { e.wind = 0; return n ? this.order(e, "move", 0, n.x + this.rr(-1.8, 1.8), n.z + 1.6) : this.idle(e); } if (this.jumps(e) && !e.rush && dist(e, t) > 3 && this.t - (e.rushed ?? -99) > 8) { e.rush = true; e.rushed = this.t; } return this.fight(e, t);
     }
     const thief = n && this.nearest(e, 14, o => o.team !== WILD && o.hasEgg && !safe(o) && this.foe(e, o)); const t = thief ?? (n && this.nearest(n, DINO[e.species].boss ? 9 + 5 * roam : e.den ? 9 : K.guardSight, o => o.team !== WILD && grown(o) && this.foe(e, o)));
     if (t) return this.order(e, "attack", t.id); if (e.order === "move") { this.walk(e); if (!e.path.length) this.idle(e); return; }
@@ -783,7 +789,7 @@ export class Sim {
   }
   private lay(pen: Ent, a: Ent, b: Ent) { // the young one lands between its parents, a little better or worse
     const mix = (k: keyof Genes, wide: number, lo: number, hi: number, up = 0) => Math.max(lo, Math.min(hi, (a.genes[k] + b.genes[k]) / 2 + up + this.rr(-wide, wide)));
-    const genes = { size: mix("size", .08, .8, 1.35, .02), quick: mix("quick", .08, .8, 1.35, .02), tint: mix("tint", .4, -1, 1) }; if (DINO[a.species].winter) { const x = pen.x, z = pen.z + RADIUS.pen + .6; this.add("baby", pen.team, x, z, { home: pen.id, species: a.species, genes }); this.events.push({ t: "hatch", x, z, team: pen.team, kind: "pen", species: a.species }); return; } pen.eggs.push({ left: K.hatchTime, species: a.species, genes }); this.events.push({ t: "save", x: pen.x, z: pen.z, team: pen.team, text: pen.team === PLAYER ? `Your ${DINO[a.species].name} pair laid an egg` : undefined });
+    const genes = { size: mix("size", .08, .8, 1.35, .02), quick: mix("quick", .08, .8, 1.35, .02), tint: mix("tint", .4, -1, 1) }; if (DINO[a.species].young) { const x = pen.x, z = pen.z + RADIUS.pen + .6; this.add("baby", pen.team, x, z, { home: pen.id, species: a.species, genes }); this.events.push({ t: "hatch", x, z, team: pen.team, kind: "pen", species: a.species }); return; } pen.eggs.push({ left: K.hatchTime, species: a.species, genes }); this.events.push({ t: "save", x: pen.x, z: pen.z, team: pen.team, text: pen.team === PLAYER ? `Your ${DINO[a.species].name} pair laid an egg` : undefined });
   }
   /** Now and then a child grows up as a shaman, if the tribe has none. Each time it does not happen, the next child has a slightly better chance. */
   private chosen() { if (this.shaman()) return false; if (this.rand() >= Math.min(K.shamanMax, K.shamanChance + this.hope * K.shamanGrows)) { this.hope++; return false; } this.hope = 0; return true; }

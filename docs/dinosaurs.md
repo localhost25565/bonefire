@@ -39,6 +39,8 @@ When one is attacked, others of its kind within about 10 steps react:
 | T. rex | Fighting. It is the strongest | Help | Yes |
 | Titanoboa | Swimming, and holding its prey | Help | No |
 | Dire wolf | Hunting in packs, stronger in snow | Help | No |
+| Mammoth | Hauling wood. Strong, and the snow does not slow it | Help | Yes |
+| Smilodon | Hunting. Its first jump hits 2.5 times as hard | Help | No |
 | Gallimimus | Speed, and stealing eggs | Run away | Yes |
 | Parasaurolophus | Carrying berries, and hearing raids early | Run away | Yes |
 | Pteranodon | Flying over water and walls | Run away | No |
@@ -56,6 +58,8 @@ They do these on their own when they have nothing else to do. If you send one so
 | Ankylosaurus | Block | Stands at the edge of camp, on the side of the closest tribe or raider. Raiders who come close have to fight it first |
 | Parasaurolophus | Carry | Walks with two or more people who gather far from the fire, takes what they have, and brings home up to about 60 at a time. Otherwise it gathers berries |
 | Utahraptor | Hunt | Joins your hunters when they hunt an animal, but not a T. rex or Titanoboa |
+| Smilodon | Hunt | The same as a Utahraptor |
+| Mammoth | Haul wood | Cuts trees near the fire |
 | Pteranodon | Explore | Explores from the air. It brings nothing back, and rests at night and during raids |
 | Therizinosaurus | Cut wood | Cuts trees near the fire |
 
@@ -72,3 +76,13 @@ Make a saddle in the bag, select a dinosaur, and press Ride. The hunter throws s
 ## Dire wolves
 
 A pack comes when it snows, and brings a pup you can tame. They fear the light of your fire. When the snow melts, they leave.
+
+## Mammoths
+
+A pair often comes with the snow, and brings a calf. They are peaceful, but both attack whoever tries to tame the calf, and they hit hard. Keep them busy with hunters, or let your [shaman](people.md#the-shaman) calm them first. A mammoth gives 10 hides, more than any other animal. When the snow melts, they leave.
+
+## Smilodon
+
+From the second night on, a Smilodon hunts near your camp on about half of all nights. It jumps at people who walk about in the dark, but it fears the light of your fire. It brings a cub you can tame, and leaves in the morning.
+
+Dire wolves, mammoths and Smilodons have no eggs. A tamed pair in a pen has a pup, calf or cub, for the same 40 food.
