@@ -30,7 +30,7 @@ export type Seed = "tree" | "berry";
 export type Plot = { x: number; z: number; seed: Seed; team: number };
 /** Hides and bones from a hunt, and the head or skin of a giant. */
 export type Pack = { hide: number; bone: number; trophy?: Species; /** Seeds a scout found. */ tree?: number; berry?: number };
-type OrderType = "hide" | "explore" | "ride" | "guard" | "plant" | "idle" | "move" | "gather" | "return" | "attack" | "steal" | "tame" | "build" | "family" | "breed";
+type OrderType = "haul" | "hide" | "explore" | "ride" | "guard" | "plant" | "idle" | "move" | "gather" | "return" | "attack" | "steal" | "tame" | "build" | "family" | "breed";
 /** What a dinosaur passes on: 1 is normal, and tint goes from ash (-1) to rust (1). */
 export type Genes = { size: number; quick: number; tint: number };
 export type Egg = { left: number; species: Species; genes?: Genes };
@@ -43,7 +43,7 @@ export type Ent = {
   cool: number; wind: number; /** Seconds it is still held by the giant snake. */ stuck: number; /** Where a wolf pack hunts. Wolves have no nest. */ den?: { x: number; z: number }; moving: boolean; age: number;
   species: Species; held: Egg | null; who: number; turn: boolean;
   eggs: Egg[]; mate: number; back: number; girl: boolean; genes: Genes; progress: number; left: number; home: number; variant: number; auto: boolean;
-  /** The dinosaur it rides, the tower it stands on or the tent it is in. */ on: number; rider: number; saddle: boolean; pack: Pack | null; /** Goes on hunting until told to stop. */ hunts: boolean; /** You gave an order at night or in bad weather, so they stay out until then. */ brave?: number; /** Where you sent them. They stay close to it. */ post?: { x: number; z: number }; /** Chose this work without you, and may change to other work. */ free?: boolean; /** Waits at the fire, because you called everyone. */ meet?: boolean; /** When it left home to raid you. */ raids?: number; /** Runs away until this time. */ scared?: number; /** It is running at a raider, and will hit much harder. */ rush?: boolean; /** When it last did that. */ rushed?: number; /** Lives in a herd without a nest, and is peaceful until one of them is hurt. */ roams?: boolean;
+  /** The dinosaur it rides, the tower it stands on or the tent it is in. */ on: number; rider: number; saddle: boolean; pack: Pack | null; /** Goes on hunting until told to stop. */ hunts: boolean; /** You gave an order at night or in bad weather, so they stay out until then. */ brave?: number; /** Where you sent them. They stay close to it. */ post?: { x: number; z: number }; /** Chose this work without you, and may change to other work. */ free?: boolean; /** Waits at the fire, because you called everyone. */ meet?: boolean; /** When it left home to raid you. */ raids?: number; /** Runs away until this time. */ scared?: number; /** What a Parasaurolophus carries for others. */ load?: Cost; /** It is running at a raider, and will hit much harder. */ rush?: boolean; /** When it last did that. */ rushed?: number; /** Lives in a herd without a nest, and is peaceful until one of them is hurt. */ roams?: boolean;
 };
 export type Event = { t: "hit" | "die" | "hatch" | "tame" | "grow" | "steal" | "save" | "raid" | "built" | "msg" | "throw" | "gain" | "born" | "hold" | "sky" | "seed" | "plant" | "made" | "stuff" | "mount" | "beat"; seed?: Seed; /** How high a spear starts. */ h?: number; x: number; z: number; text?: string; team?: number; x2?: number; z2?: number; kind?: Kind; by?: Kind; res?: "food" | "wood" | "stone"; n?: number; species?: Species; who?: number };
 export type Command =
@@ -481,13 +481,14 @@ export class Sim {
         if (e.hasEgg) { e.hasEgg = false; own.eggs.push({ ...e.held!, left: K.hatchTime }); if (e.team === PLAYER) this.stats.stolen++; this.events.push({ t: "save", x: own.x, z: own.z, team: e.team, text: e.team === PLAYER ? `${DINO[e.held!.species].name} egg safe by the fire` : undefined }); }
         if (e.pack) { const p = e.pack, q = this.stuff[e.team]!; e.pack = null; q.hide += p.hide; q.bone += p.bone; if (e.team === PLAYER && e.kind !== "scout") this.hunted++; if (p.tree) this.seeds(e.team, "tree", p.tree, own); if (p.berry) this.seeds(e.team, "berry", p.berry, own); for (const [n, w] of [[p.hide, "hide"], [p.bone, "bone"]] as const) if (n) this.events.push({ t: "stuff", x: own.x, z: own.z, team: e.team, n, text: undefined, res: w === "hide" ? "food" : "stone", who: w === "hide" ? 0 : 1 }); if (p.trophy && e.team === PLAYER && !this.trophies.includes(p.trophy)) { this.trophies.push(p.trophy); this.events.push({ t: "made", x: own.x, z: own.z, team: PLAYER, text: p.trophy === "rex" ? "T. rex trophy: your whole tribe hits 10% harder" : "Titanoboa trophy: your whole tribe takes 10% less damage" }); } }
         if (e.kind === "hunter") { if (e.carry) { this.res[e.team]![e.carry] += Math.round(e.amount); this.events.push({ t: "gain", x: own.x, z: own.z, team: e.team, res: e.carry, n: Math.round(e.amount) }); e.amount = 0; e.carry = null; } const c = this.get(e.home); e.home = 0; if (c?.kind === "carcass") return this.order(e, "gather", c.id); if (e.hunts) { const n = this.nearest(e, 24, o => o.kind === "dino" && o.team === WILD && !!DINO[o.species].prey); if (n) return this.order(e, "attack", n.id); e.hunts = false; } return this.idle(e); }
-        if (e.carry) { this.res[e.team]![e.carry] += Math.round(e.amount); this.events.push({ t: "gain", x: own.x, z: own.z, team: e.team, res: e.carry, n: Math.round(e.amount) }); e.amount = 0; const back = e.home; e.home = 0; if (e.free) { const o = this.chore(e, own); if (o) return this.order(e, "gather", o.id); } if (back && gives(e, e.carry)) { const c = e.carry; this.order(e, "gather", back); e.carry = c; return; } } if (e.kind === "scout" && e.hunts) { e.back = 0; return this.order(e, "explore"); } return this.idle(e);
+        if (e.carry) { this.res[e.team]![e.carry] += Math.round(e.amount); this.events.push({ t: "gain", x: own.x, z: own.z, team: e.team, res: e.carry, n: Math.round(e.amount) }); e.amount = 0; const back = e.home; e.home = 0; if (e.free && e.kind === "dino" && e.species === "para" && this.helpers(own).length > 1) return this.order(e, "haul"); if (e.free) { const o = this.chore(e, own); if (o) return this.order(e, "gather", o.id); } if (back && gives(e, e.carry)) { const c = e.carry; this.order(e, "gather", back); e.carry = c; return; } } if (e.kind === "scout" && e.hunts) { e.back = 0; return this.order(e, "explore"); } return this.idle(e);
       }
       case "hide": { // into a tent with room, or else to the fire
         const bed = t?.kind === "hut" && t.progress >= 1 && this.crew(t).length < K.perTent ? t : this.bed(e), to = bed ?? own, foe = this.threat(e, 10); if (!to) return this.idle(e); e.target = to.id;
         const there = this.approach(e, to, RADIUS[to.kind] + 1.4); if (there && bed) { e.on = bed.id; e.work = 0; e.wind = 0; return; } if (there && foe && dist(e, foe) < radius(foe) + 1.8) return this.fight(e, foe); // nowhere left to run
         e.work = foe || this.tired(e) ? 0 : e.work + TICK; if (e.work > 6 && !e.moving) this.calm(e); return;
       }
+      case "haul": return this.haul(e, own);
       case "explore": return this.explorer(e, own);
       case "plant": {
         const p = this.plots.filter(p => p.team === e.team).sort((a, b) => dist(a, e) - dist(b, e))[0]; if (!p) return this.resume(e);
@@ -535,12 +536,25 @@ export class Sim {
   private watches(e: Ent) { return e.team === PLAYER && e.kind === "dino" && e.species === "trike" && !e.post && !e.rider; }
   /** Jobs some dinosaurs do on their own. */
   private duty(e: Ent, own: Ent) {
+    if (e.species === "para" && (e.load || this.helpers(own).length > 1)) { this.order(e, "haul"); return true; }
     if (e.species === "anky") { // stands at the edge of the camp, on the side the danger comes from
       const foe = this.nearest(own, 40, o => rival(o) && isUnit(o) && o.order !== "idle"), far = foe ?? this.rivals().sort((a, b) => dist(a, own) - dist(b, own))[0]; if (!far) return false;
       const n = this.list(o => o.team === e.team && o.kind === "dino" && o.species === "anky" && o.id < e.id).length, a = Math.atan2(far.z - own.z, far.x - own.x) + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * .35;
       if (e.path.length) { this.walk(e); return true; } if (this.rand() < TICK * 2) for (const r of [9, 8, 10, 7, 6]) { const x = own.x + Math.cos(a) * r, z = own.z + Math.sin(a) * r; if (dist(e, { x, z }) < 1.6) break; if (this.free(x, z, e.team)) { e.path = this.route(e, x, z, .5); break; } } if (!e.path.length) e.dir = a; return true;
     }
     return false;
+  }
+  /** People who gather too far from the fire. */
+  private helpers(own: Ent) { return this.list(o => o.team === own.team && isPerson(o) && o.kind !== "hunter" && !o.pack && (o.order === "gather" || (o.order === "return" && !!o.carry && !o.hasEgg)) && dist(o, own) > K.haulFrom); }
+  /** Walks with the gatherers and takes what they have, so they can go on. When it is full, or they are done, it goes home. */
+  private haul(e: Ent, own?: Ent) {
+    if (!own) return this.idle(e); const l = e.load ?? { food: 0, wood: 0, stone: 0 }, full = () => l.food + l.wood + l.stone, all = this.helpers(own); if (full() > K.haul - 6 || !all.length) e.work = 1;
+    if (e.work) { // on the way home
+      if (!full()) { e.load = undefined; return this.idle(e); } if (!this.approach(e, own, 2.8)) return;
+      let i = 0; for (const k of ["food", "wood", "stone"] as const) if (l[k] >= 1) { this.res[e.team]![k] += Math.round(l[k]); this.events.push({ t: "gain", x: own.x + i++ * .9, z: own.z, team: e.team, res: k, n: Math.round(l[k]) }); } e.load = undefined; e.work = 0; if (!all.length) this.idle(e); return;
+    }
+    for (const o of all) if (o.carry && o.amount >= K.carry * .6 && dist(o, e) < 5) { l[o.carry] += o.amount; o.amount = 0; e.load = l; if (o.order === "return" && o.home) { const c = o.carry; this.order(o, "gather", o.home); o.carry = c; } }
+    const next = this.get(e.target), to = next && all.includes(next) && next.amount > 1 ? next : all.sort((a, b) => b.amount - a.amount || dist(a, e) - dist(b, e))[0]; if (to) { e.target = to.id; this.approach(e, to, 3.2); }
   }
   /** Raiders cannot walk past an Ankylosaurus: they have to fight it first. */
   private holdBack() { for (const a of this.list(e => e.team === PLAYER && e.kind === "dino" && e.species === "anky" && !e.rider)) for (const o of this.list(o => rival(o) && isUnit(o) && !o.on && !flies(o) && o.order === "attack" && o.target !== a.id && dist(o, a) < K.blocks && this.get(o.target)?.species !== "anky" && this.foe(o, a))) this.order(o, "attack", a.id); }
