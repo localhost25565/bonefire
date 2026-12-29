@@ -130,47 +130,48 @@ export class Sim {
   }
   private remove(e: Ent) { this.block(e, false); this.ents.delete(e.id); }
 
-  // ---- map: one half is made up, the other half is the same thing turned around, so it is always fair
+  // ---- map: your camp is in the middle. One half is made up, the other half is the same thing turned around, so there is as much to find on every side
   private makeMap() {
-    const S = SIZE, H = S / 2, r = () => this.rand(), th = r() * 6.283, k = (H - 14.5) / Math.max(Math.abs(Math.cos(th)), Math.abs(Math.sin(th))) * this.rr(.92, 1);
-    const bx = Math.round(H + Math.cos(th) * k) + .5, bz = Math.round(H + Math.sin(th) * k) + .5; // your camp can be anywhere along the edge, and theirs is straight across
-    const len = Math.hypot(bx - H, bz - H), ax = (bx - H) / len, az = (bz - H) / len, along = (x: number, z: number) => (x - H) * ax + (z - H) * az, across = (x: number, z: number) => (x - H) * -az + (z - H) * ax; // two directions: toward your camp, and sideways
-    const bend = this.water === "bends" ? this.rr(4.5, 7) : this.rr(1, 2.5), f1 = this.rr(.1, .16), f2 = this.rr(.24, .34), sgn = r() < .5 ? -1 : 1, flow = (q: number) => sgn * (Math.sin(q * f1) * bend + Math.sin(q * f2) * bend * .3), fords = [0, this.rr(17, 24), this.rr(38, 46)], off = this.rr(13, 17), lakes: [number, number, number][] = [];
-    if (this.water === "lakes") for (let i = 0; i < 100 && lakes.length < 11; i++) { const x = this.rr(6, S - 6), z = this.rr(6, S - 6), R = this.rr(2.6, 5); if (along(x, z) < 0 || Math.hypot(x - bx, z - bz) < R + 11 || lakes.some(l => Math.hypot(l[0] - x, l[1] - z) < l[2] + R + 4) || Math.hypot(2 * (x - H), 2 * (z - H)) < 2 * R + 4) continue; lakes.push([x, z, R]); }
+    const S = SIZE, H = S / 2, r = () => this.rand(), th = Math.PI / 4 + (r() * 4 | 0) * Math.PI / 2 + this.rr(-.25, .25), k = (H - 14.5) / Math.max(Math.abs(Math.cos(th)), Math.abs(Math.sin(th))) * this.rr(.92, 1);
+    const bx = H + .5, bz = H + .5, ex = Math.round(H + Math.cos(th) * k) + .5, ez = Math.round(H + Math.sin(th) * k) + .5; // the other tribe lives near one of the corners, as far away as it can
+    const len = Math.hypot(ex - H, ez - H), ax = (ex - H) / len, az = (ez - H) / len, along = (x: number, z: number) => (x - H) * ax + (z - H) * az, across = (x: number, z: number) => (x - H) * -az + (z - H) * ax; // two directions: toward their camp, and sideways
+    const bend = this.water === "bends" ? this.rr(4.5, 7) : this.rr(1, 2.5), f1 = this.rr(.1, .16), f2 = this.rr(.24, .34), sgn = r() < .5 ? -1 : 1, flow = (q: number) => sgn * (Math.sin(q * f1) * bend + Math.sin(q * f2) * bend * .3), fords = [0, this.rr(17, 24), this.rr(38, 46)], off = this.rr(23, 27), lakes: [number, number, number][] = [];
+    if (this.water === "lakes") for (let i = 0; i < 100 && lakes.length < 11; i++) { const x = this.rr(6, S - 6), z = this.rr(6, S - 6), R = this.rr(2.6, 5); if (along(x, z) < 0 || Math.hypot(x - bx, z - bz) < R + 13 || Math.hypot(x - ex, z - ez) < R + 11 || lakes.some(l => Math.hypot(l[0] - x, l[1] - z) < l[2] + R + 4)) continue; lakes.push([x, z, R]); }
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-      let p = along(i + .5, j + .5), q = across(i + .5, j + .5); if (p < 0) { p = -p; q = -q; } const x = H + p * ax - q * az, z = H + p * az + q * ax; // both halves come from the same numbers
-      const wet = this.water === "lakes" ? lakes.some(l => { const a = Math.atan2(z - l[1], x - l[0]); return Math.hypot(x - l[0], z - l[1]) < l[2] * (1 + .16 * Math.sin(a * 3 + l[0]) + .1 * Math.sin(a * 5 + l[1])); }) : !fords.some(f => Math.abs(Math.abs(q) - f) < 2.3) && Math.abs(p - (this.water === "streams" ? off + flow(q) * .8 : flow(q))) < (this.water === "streams" ? 1.35 : 1.8);
+      let p = along(i + .5, j + .5), q = across(i + .5, j + .5); const far = p < 0; if (far) { p = -p; q = -q; } const x = H + p * ax - q * az, z = H + p * az + q * ax; // both halves come from the same numbers
+      const wet = this.water === "lakes" ? lakes.some(l => { const a = Math.atan2(z - l[1], x - l[0]); return Math.hypot(x - l[0], z - l[1]) < l[2] * (1 + .16 * Math.sin(a * 3 + l[0]) + .1 * Math.sin(a * 5 + l[1])); }) : !(far && this.water !== "streams") /* one river, or a stream on each side */ && !fords.some(f => Math.abs(Math.abs(q) - f) < 2.3) && Math.abs(p - off - flow(q) * .8) < (this.water === "streams" ? 1.35 : 1.8);
       if (wet) this.grid[j * S + i] = 1;
     }
     const both = (kind: Kind, x: number, z: number, more: () => Partial<Ent> = () => ({})) => { if (!this.free(x, z) || !this.free(S - x, S - z)) return false; this.add(kind, WILD, x, z, more()); this.add(kind, WILD, S - x, S - z, more()); return true; };
-    this.add("fire", PLAYER, bx, bz); this.add("fire", ENEMY, S - bx, S - bz);
+    this.add("fire", PLAYER, bx, bz); this.add("fire", ENEMY, ex, ez);
+    const camp = (kind: Kind, x: number, z: number) => { for (const [X, Z] of [[bx + x, bz + z], [ex - x, ez - z]] as const) if (this.free(X, Z)) this.add(kind, WILD, X, Z); }; // both camps start with the same things around them
     const a0 = r() * 6.28;
-    const tx = Math.cos(a0 + 4.95) * 5.6, tz = Math.sin(a0 + 4.95) * 5.6; this.add("hut", PLAYER, bx + tx, bz + tz); this.add("hut", ENEMY, S - bx - tx, S - bz - tz);
-    for (let i = 0; i < 4; i++) both("berry", bx + Math.cos(a0 + i * .28) * 6.5, bz + Math.sin(a0 + i * .28) * 6.5);
-    for (let i = 0; i < 3; i++) both("rock", bx + Math.cos(a0 + 2.3 + i * .32) * 8, bz + Math.sin(a0 + 2.3 + i * .32) * 8);
-    // nests: a close one with one guard, a far one with two
+    const tx = Math.cos(a0 + 4.95) * 5.6, tz = Math.sin(a0 + 4.95) * 5.6; this.add("hut", PLAYER, bx + tx, bz + tz); this.add("hut", ENEMY, ex - tx, ez - tz);
+    for (let i = 0; i < 4; i++) camp("berry", Math.cos(a0 + i * .28) * 6.5, Math.sin(a0 + i * .28) * 6.5);
+    for (let i = 0; i < 3; i++) camp("rock", Math.cos(a0 + 2.3 + i * .32) * 8, Math.sin(a0 + 2.3 + i * .32) * 8);
+    // nests: two close ones with one guard, the others farther out
     const nests: [number, number][] = [];
     const nest = (here: Species, there: Species, guards: number, eggs: number, dmin: number, dmax: number) => {
       for (let k = 0; k < 500; k++) {
-        const x = this.rr(5, S - 5), z = this.rr(5, S - 5), d = Math.hypot(x - bx, z - bz); if (d < dmin || d > dmax || along(x, z) < 4) continue;
-        if (nests.some(n => Math.hypot(n[0] - x, n[1] - z) < 16) || !this.free(x, z)) continue;
+        const x = this.rr(5, S - 5), z = this.rr(5, S - 5), d = Math.hypot(x - bx, z - bz); if (d < dmin || d > dmax || along(x, z) < 4 || Math.hypot(x - ex, z - ez) < 17) continue;
+        if (nests.some(n => Math.hypot(n[0] - x, n[1] - z) < 16) || !this.free(x, z) || !this.free(S - x, S - z)) continue;
         nests.push([x, z]);
         for (const [X, Z, kind] of [[x, z, here], [S - x, S - z, there]] as const) this.nest(kind, X, Z, guards || DINO[kind].guards, eggs || DINO[kind].eggs);
         return;
       }
     };
-    nest("raptor", "raptor", 1, 2, 24, 31); // one easy nest, everything else is a real trip
+    nest("raptor", "raptor", 1, 2, 24, 31); // one easy nest on each side, everything else is a real trip
     const kinds: Species[] = ["trike", "galli", "para", "anky", "theri", "ptera"]; for (let i = 5; i > 0; i--) { const j = r() * (i + 1) | 0; [kinds[i], kinds[j]] = [kinds[j]!, kinds[i]!]; } // every world has all of them, three on each side
     nest(kinds[0]!, kinds[1]!, 1, 0, 32, 46); nest(kinds[2]!, kinds[3]!, 1, 0, 36, 60); nest(kinds[4]!, kinds[5]!, 1, 0, 36, 70);
-    const side = r() < .5 ? -1 : 1; for (let k = 0; k < 160; k++) { const q = side * this.rr(30, 56), p = this.rr(-8, 8), X = H + p * ax - q * az, Z = H + p * az + q * ax; if (X < 6 || Z < 6 || X > S - 6 || Z > S - 6 || !this.free(X, Z) || !this.free(X + 2, Z) || !this.free(X - 2, Z) || nests.some(n => Math.hypot(n[0] - X, n[1] - Z) < 8 || Math.hypot(S - n[0] - X, S - n[1] - Z) < 8)) continue; nests.push([X, Z]); this.nest("rex", X, Z, 1, 1); break; } // one T. rex, off to the side, just as far from both camps
+    const side = r() < .5 ? -1 : 1; for (let k = 0; k < 160; k++) { const q = side * this.rr(38, 60), p = this.rr(-8, 8), X = H + p * ax - q * az, Z = H + p * az + q * ax; if (X < 6 || Z < 6 || X > S - 6 || Z > S - 6 || !this.free(X, Z) || !this.free(X + 2, Z) || !this.free(X - 2, Z) || nests.some(n => Math.hypot(n[0] - X, n[1] - Z) < 8 || Math.hypot(S - n[0] - X, S - n[1] - Z) < 8)) continue; nests.push([X, Z]); this.nest("rex", X, Z, 1, 1); break; } // one T. rex, far off to the side
     const pool = (x: number, z: number) => { for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) if (this.grid[(z + b | 0) * S + (x + a | 0)] === 1) return true; return false; };
-    for (let k = 0; k < 500; k++) { const q = -side * this.rr(18, 56), p = this.rr(-8, 8), X = H + p * ax - q * az, Z = H + p * az + q * ax; if (X < 6 || Z < 6 || X > S - 6 || Z > S - 6 || !this.free(X, Z) || !this.free(X + 2, Z) || !this.free(X - 2, Z) || !pool(X, Z) || nests.some(n => Math.hypot(n[0] - X, n[1] - Z) < 8 || Math.hypot(S - n[0] - X, S - n[1] - Z) < 8)) continue; nests.push([X, Z]); this.nest("boa", X, Z, 1, 1); break; } // one Titanoboa on the other side, always by the water
-    const clear = (x: number, z: number, q = 1) => Math.hypot(x - bx, z - bz) > 9.5 * q && Math.hypot(x - S + bx, z - S + bz) > 9.5 * q && Math.hypot(x - bx - tx, z - bz - tz) > 5 && Math.hypot(x - S + bx + tx, z - S + bz + tz) > 5 /* no trees in front of a tent */ && !nests.some(n => Math.hypot(n[0] - x, n[1] - z) < 4 || Math.hypot(S - n[0] - x, S - n[1] - z) < 4);
+    for (let k = 0; k < 500; k++) { const X = this.rr(6, S - 6), Z = this.rr(6, S - 6); if (across(X, Z) * -side < 8 || Math.hypot(X - bx, Z - bz) < 34 || Math.hypot(X - ex, Z - ez) < 17 || X < 6 || Z < 6 || X > S - 6 || Z > S - 6 || !this.free(X, Z) || !this.free(X + 2, Z) || !this.free(X - 2, Z) || !pool(X, Z) || nests.some(n => Math.hypot(n[0] - X, n[1] - Z) < 8 || Math.hypot(S - n[0] - X, S - n[1] - Z) < 8)) continue; nests.push([X, Z]); this.nest("boa", X, Z, 1, 1); break; } // one Titanoboa on the other side, always by the water
+    const clear = (x: number, z: number, q = 1) => ([[x, z], [S - x, S - z]] as const).every(([X, Z]) => Math.hypot(X - bx, Z - bz) > 9.5 * q && Math.hypot(X - ex, Z - ez) > 9.5 * q && Math.hypot(X - bx - tx, Z - bz - tz) > 5 && Math.hypot(X - ex + tx, Z - ez + tz) > 5 /* no trees in front of a tent */) && !nests.some(n => Math.hypot(n[0] - x, n[1] - z) < 4 || Math.hypot(S - n[0] - x, S - n[1] - z) < 4);
     const grove = (x: number, z: number, n: number, sp: number) => { for (let i = 0; i < n; i++) { const X = Math.floor(x + this.rr(-sp, sp)) + .5, Z = Math.floor(z + this.rr(-sp, sp)) + .5; if (clear(X, Z, .8)) both("tree", X, Z); } };
-    grove(bx + Math.cos(a0 + 4) * 11, bz + Math.sin(a0 + 4) * 11, 16, 3);
+    for (let i = 0; i < 16; i++) { const x = Math.floor(Math.cos(a0 + 4) * 11 + this.rr(-3, 3)), z = Math.floor(Math.sin(a0 + 4) * 11 + this.rr(-3, 3)); if (Math.hypot(x, z) > 7.6 && Math.hypot(x - tx, z - tz) > 5 && clear(bx + x, bz + z, 0)) camp("tree", x, z); }
     const wood = { valley: [70, 6, 15, 3.2], plains: [44, 3, 9, 3.8], jungle: [100, 8, 17, 3.4] }[this.land]!; for (let i = 0; i < wood[0]!; i++) { const x = this.rr(3, S - 3), z = this.rr(3, S - 3); if (along(x, z) > 0 && clear(x, z)) grove(x, z, this.rr(wood[1]!, wood[2]!) | 0, wood[3]!); }
     for (let i = 0; i < 22; i++) { const x = this.rr(4, S - 4), z = this.rr(4, S - 4); if (along(x, z) > 3 && clear(x, z)) { both("berry", x, z); both("berry", x + 1.6, z + .5); } const X = this.rr(4, S - 4), Z = this.rr(4, S - 4); if (along(X, Z) > 3 && clear(X, Z)) both("rock", X, Z); }
-    const ex = S - bx, ez = S - bz; // each tribe starts with one gatherer and one hunter
+    // each tribe starts with one gatherer and one hunter
     this.add("gatherer", PLAYER, bx - 1.2, bz + 2.6, { dir: 1.2, girl: true, who: this.join(true, -1, -1, "gatherer") }); this.add("hunter", PLAYER, bx + 1.2, bz + 2.6, { dir: 1.9, who: this.join(false, -1, -1, "hunter") });
     this.add("gatherer", ENEMY, ex - 1.2, ez + 2.6, { girl: true }); this.add("hunter", ENEMY, ex + 1.2, ez + 2.6);
     this.fire(ENEMY)!.eggs = [{ left: K.tribeEgg, species: "raptor" }, { left: K.tribeEgg * 3, species: "trike" }, { left: 1e6, species: "anky" }]; // the tribe hatches the first two in time, and you can take any of them
@@ -299,18 +300,20 @@ export class Sim {
     const slide = (now: number, on: boolean, up: number, down: number) => Math.max(0, Math.min(1, now + (on ? TICK / up : -TICK / down))); this.rain = slide(this.rain, this.sky === "rain", 5, 6); this.snow = slide(this.snow, this.sky === "snow", 14, 16);
   }
   change(sky: Sky) { this.sky = sky; this.skyLeft = sky === "sun" ? this.rr(80, 130) * (this.land === "plains" ? 1.4 : 1) : this.rr(45, 75); this.events.push({ t: "sky", x: 0, z: 0, text: sky === "rain" ? "Rain! Plants grow faster, but your fire burns low and Titanoboa roams" : sky === "snow" ? "Snow! Dire wolves are hunting. Stay near the fire" : "The sky is clear again" }); if (sky === "snow") this.packs(); }
+  /** The same place, seen from the other tribe's camp. Without them there is only one. */
+  private twin(x: number, z: number): (readonly [number, number])[] { const f = this.fire(PLAYER), o = this.fire(ENEMY); return f && o ? [[x, z], [o.x + f.x - x, o.z + f.z - z]] : [[x, z]]; }
   /** One pack for each tribe, just as far from both camps. Each brings a pup that can be tamed. */
   private packs() {
     const f = this.fire(PLAYER), S = SIZE; if (!f) return; const near = (x: number, z: number) => this.list(e => (e.kind === "nest" || isBuilding(e) || (isUnit(e) && e.team !== WILD)) && dist(e, { x, z }) < 9).length > 0;
-    for (let k = 0; k < 200; k++) { const a = this.rr(0, 6.28), d = this.rr(24, 34), x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d; if (x < 4 || z < 4 || x > S - 4 || z > S - 4 || !this.free(x, z) || !this.free(S - x, S - z) || near(x, z)) continue;
-      for (const [X, Z] of [[x, z], [S - x, S - z]] as const) { const den = { x: X, z: Z }; let first = 0; for (let i = 0; i < (this.t > 900 ? 3 : 2); i++) { const w = this.add("dino", WILD, X + (i - .5) * .9, Z + (i % 2) * .8, { species: "wolf", den }); first ||= w.id; } this.add("baby", WILD, X, Z + 1.4, { species: "wolf", home: first, genes: { size: this.rr(.9, 1.12), quick: this.rr(.9, 1.12), tint: this.rr(-.6, .6) } }); } return; }
+    for (let k = 0; k < 200; k++) { const a = this.rr(0, 6.28), d = this.rr(24, 34), x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d; if (x < 4 || z < 4 || x > S - 4 || z > S - 4 || !this.twin(x, z).every(p => this.free(...p)) || near(x, z)) continue;
+      for (const [X, Z] of this.twin(x, z)) { const den = { x: X, z: Z }; let first = 0; for (let i = 0; i < (this.t > 900 ? 3 : 2); i++) { const w = this.add("dino", WILD, X + (i - .5) * .9, Z + (i % 2) * .8, { species: "wolf", den }); first ||= w.id; } this.add("baby", WILD, X, Z + 1.4, { species: "wolf", home: first, genes: { size: this.rr(.9, 1.12), quick: this.rr(.9, 1.12), tint: this.rr(-.6, .6) } }); } return; }
   }
   private craft() { const m = this.making; if (!m) return; m.left -= TICK; if (m.left > 0) return; this.making = null; if (m.item === "saddle") this.saddles[PLAYER]!++; else this.made[PLAYER]![m.item] = true; const f = this.fire(PLAYER); this.events.push({ t: "made", x: f?.x ?? 0, z: f?.z ?? 0, team: PLAYER, text: m.item === "saddle" ? "Saddle ready. Select a dinosaur and press Ride" : `${MAKE[m.item].name} ready: ${MAKE[m.item].does.toLowerCase()}` }); }
   /** Small herds wander in now and then, one for each tribe, just as far from both camps. */
   private herds() {
     this.nextHerd -= TICK; if (this.nextHerd > 0) return; this.nextHerd = K.herdEvery; const f = this.fire(PLAYER), S = SIZE; if (!f || this.list(e => e.kind === "dino" && e.team === WILD && !!DINO[e.species].prey).length > 3) return;
-    for (let k = 0; k < 300; k++) { const a = this.rr(0, 6.28), d = this.rr(12, 22), x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d; if (x < 4 || z < 4 || x > S - 4 || z > S - 4 || !this.free(x, z) || !this.free(S - x, S - z) || !this.quiet(x, z, k < 200 ? 15 : 12) || this.list(e => (e.kind === "nest" || isBuilding(e) || (isUnit(e) && e.team !== WILD)) && dist(e, { x, z }) < 7).length || !this.findPath(f.x, f.z + 2.6, x, z, 2, PLAYER).length) continue;
-      const n = this.rand() < .5 ? 2 : 3; for (const [X, Z] of [[x, z], [S - x, S - z]] as const) for (let i = 0; i < n; i++) this.add("dino", WILD, X + (i - 1) * .9, Z + (i % 2) * .8, { species: "dryo", den: { x: X, z: Z } }); return; }
+    for (let k = 0; k < 300; k++) { const a = this.rr(0, 6.28), d = this.rr(12, 22), x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d; if (x < 4 || z < 4 || x > S - 4 || z > S - 4 || !this.twin(x, z).every(p => this.free(...p)) || !this.quiet(x, z, k < 200 ? 15 : 12) || this.list(e => (e.kind === "nest" || isBuilding(e) || (isUnit(e) && e.team !== WILD)) && dist(e, { x, z }) < 7).length || !this.findPath(f.x, f.z + 2.6, x, z, 2, PLAYER).length) continue;
+      const n = this.rand() < .5 ? 2 : 3; for (const [X, Z] of this.twin(x, z)) for (let i = 0; i < n; i++) this.add("dino", WILD, X + (i - 1) * .9, Z + (i % 2) * .8, { species: "dryo", den: { x: X, z: Z } }); return; }
   }
   private quiet(x: number, z: number, d: number) { return !this.list(e => e.kind === "nest" && dist(e, { x, z }) < d).length; }
   /** Eats, looks up, and runs when a hunter comes too close or a spear hits. */
