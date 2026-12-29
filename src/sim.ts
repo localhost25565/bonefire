@@ -100,7 +100,7 @@ export class Sim {
   res: Cost[] = [{ food: 120, wood: 90, stone: 0 }];
   seed: number; wave = 0; nextRaid = K.firstRaid; raider = 0; people: Person[] = []; private luck = [0]; private warned = false;
   /** Rain and snow go smoothly from 0 to 1, for both tribes at once. */
-  sky: Sky = "sun"; skyLeft = 95; rain = 0; snow = 0;
+  sky: Sky = "sun"; skyLeft = 180; rain = 0; snow = 0;
   stats = { hatched: 0, tamed: 0, stolen: 0, lostEggs: 0 };
   /** Seeds each tribe owns, and the places where they still have to be planted. */
   bag: Record<Seed, number>[] = [{ tree: 2, berry: 0 }]; plots: Plot[] = []; planted = 0; private picked = [0];
@@ -356,10 +356,10 @@ export class Sim {
   /** How fast plants grow: twice as fast in the rain, not at all in the snow. A farmer close by makes them grow twice as fast. */
   private growth(e: Ent) { return (1 + this.rain) * (1 - this.snow) * (this.#farmers.some(f => dist(f, e) < K.farmerSees) ? 2 : 1); }
   private weather() {
-    this.skyLeft -= TICK; if (this.skyLeft <= 0) this.change(this.sky !== "sun" ? "sun" : this.t < 400 || this.rand() < { valley: .5, plains: .45, jungle: .85 }[this.land] ? "rain" : "snow");
-    const slide = (now: number, on: boolean, up: number, down: number) => Math.max(0, Math.min(1, now + (on ? TICK / up : -TICK / down))); this.rain = slide(this.rain, this.sky === "rain", 5, 6); this.snow = slide(this.snow, this.sky === "snow", 14, 16);
+    this.skyLeft -= TICK; if (this.skyLeft <= 0) this.change(this.sky !== "sun" ? "sun" : this.t < 600 || this.rand() < { valley: .5, plains: .45, jungle: .85 }[this.land] ? "rain" : "snow");
+    const slide = (now: number, on: boolean, up: number, down: number) => Math.max(0, Math.min(1, now + (on ? TICK / up : -TICK / down))); this.rain = slide(this.rain, this.sky === "rain", 9, 11); this.snow = slide(this.snow, this.sky === "snow", 22, 26);
   }
-  change(sky: Sky) { this.sky = sky; this.skyLeft = sky === "sun" ? this.rr(80, 130) * (this.land === "plains" ? 1.4 : 1) : this.rr(45, 75); this.events.push({ t: "sky", x: 0, z: 0, text: sky === "rain" ? "Rain! Plants grow faster, but your fire burns low and Titanoboa roams" : sky === "snow" ? "Snow! Dire wolves are hunting. Stay near the fire" : "The sky is clear again" }); if (sky === "snow") this.packs(); }
+  change(sky: Sky) { this.sky = sky; this.skyLeft = sky === "sun" ? K.sunLasts * this.rr(.75, 1.25) * (this.land === "plains" ? 1.4 : 1) : K.rainLasts * this.rr(.75, 1.25); this.events.push({ t: "sky", x: 0, z: 0, text: sky === "rain" ? "Rain! Plants grow faster, but your fire burns low and Titanoboa roams" : sky === "snow" ? "Snow! Dire wolves are hunting. Stay near the fire" : "The sky is clear again" }); if (sky === "snow") this.packs(); }
   /** A pack comes for your camp. It brings a pup that can be tamed. */
   private packs() {
     const f = this.fire(PLAYER); if (!f) return; const near = (x: number, z: number) => this.list(e => (e.kind === "nest" || isBuilding(e) || (isUnit(e) && e.team !== WILD)) && dist(e, { x, z }) < 9).length > 0;
