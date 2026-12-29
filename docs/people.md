@@ -15,6 +15,24 @@ Select people and press **Job** to change what they do. It is free, and they kee
 
 Scouts stop to look around at up to eight places before they come home. At each one they have a small chance to find something: a little food, wood or stone, one seed, one hide or one bone. Very rarely it is a lost egg.
 
+## The shaman
+
+Nobody can choose this job. When a child grows up and your tribe has no shaman, there is a small chance that they become one. It starts at 6% and grows by 2% with every child who does not, up to 20%, so you may wait a long time. There is never more than one, and a shaman stays a shaman. When they die, the waiting starts again.
+
+What a shaman does on their own:
+
+- **Heals:** walks to people and tamed dinosaurs who are hurt near the fire, and heals them slowly.
+- **Warns:** feels rain or snow about 20 seconds before, and raiders about 15 seconds before.
+- **Teaches:** a child who grows up while the shaman is near the fire gets 8% better at their job. Children also get half of what their parents know on average. Nobody gets better than 20%. You see it as Skill when you select them, and in the family tree.
+
+Select the shaman for the rituals. Each costs 40 food, and then all of them need rest.
+
+| Ritual | What it does | Rest after it |
+| --- | --- | --- |
+| Call rain, or Call sun | A dance around the fire that changes the weather. It works half of the time | 5 minutes |
+| Spirit fire | Only when raiders are at your fire: they run away for 6 seconds, and then come back | 10 minutes |
+| Calm | Wild animals close to the shaman do not fight for 14 seconds, or 7 for a T. rex or Titanoboa. Hurting one wakes them all | 4 minutes |
+
 ## What they do on their own
 
 - **No work:** after a short wait, gatherers find something useful near the fire, farmers look for food, scouts go exploring, and hunters bring in meat that lies nearby. Otherwise people walk about. People you sent to a place stay close to it, and wait longer first.
