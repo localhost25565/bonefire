@@ -216,6 +216,8 @@ $("menuBtn").onclick = pause;
 view.onWork = (w, x, z) => { if (w === "chop" || w === "mine" || w === "build" || w === "pick") play(w, x, z, .9); };
 for (const t of ["pointerdown", "pointerup", "keydown"]) window.addEventListener(t, wake, true); window.addEventListener("click", e => { if ((e.target as Element).closest?.("button")) play("tap"); }, true);
 
+for (const t of ["selectstart", "dragstart"]) document.addEventListener(t, e => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); });
+
 // ---- the loop
 let raided = false, prev = performance.now(), left = 0, slow = 0, ended = false;
 function frame(now: number) {

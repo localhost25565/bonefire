@@ -1,9 +1,11 @@
 @font-face{font-family:"Jersey 15";src:url("../art/font.woff2") format("woff2");font-display:swap}
 :root{--ink:#140e0c;--rock:#4a372b;--rock2:#6a5140;--lip:#a88560;--bone:#f0dfba;--ember:#f08a2c;--red:#a32c12;--paint:#2a100a;color-scheme:dark}
 *{box-sizing:border-box}
+/* Nothing on screen can be highlighted or dragged off the page, only what you type yourself */
+*,::before,::after{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}img,canvas{-webkit-user-drag:none}
 html{cursor:url("../art/ui/cursor.png") 1 1,auto}
 html,body{margin:0;height:100%;background:var(--ink);overflow:hidden;overscroll-behavior:none}
-body{font-variant-ligatures:none;font:400 21px/1.2 "Jersey 15",ui-monospace,monospace;color:var(--bone);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{font-variant-ligatures:none;font:400 21px/1.2 "Jersey 15",ui-monospace,monospace;color:var(--bone);-webkit-tap-highlight-color:transparent}
 main{position:fixed;inset:0;overflow:hidden}
 #world,#over{position:absolute;left:0;top:0;image-rendering:pixelated;touch-action:none}
 #over{pointer-events:none}
