@@ -1,6 +1,6 @@
 // Debug controls and asset viewer. Loaded only while developing; `bun run build` leaves this folder out.
 import { DEFAULTS, DINO, K, type Species } from "../constants.ts";
-import { ENEMY, PLAYER, WILD, isUnit } from "../sim.ts";
+import { PLAYER, WILD, isUnit, rival } from "../sim.ts";
 import { icon } from "../icons.ts";
 import type { game as Game } from "../main.ts";
 import * as sound from "../sound.ts";
@@ -35,8 +35,8 @@ export default function debug(game: typeof Game) {
     World() {
       title("Speed"); grid([["Stop", 0], ["Slow", .25], ["Normal", 1], ["Fast", 3], ["Very fast", 8]].map(([name, v]) => ({ name: name as string, on: () => game.speed === v, go: () => { game.speed = v as number; } })));
       title("Weather"); grid((["sun", "rain", "snow"] as const).map(k => ({ name: { sun: "Sunny", rain: "Rain", snow: "Snow" }[k], art: k, on: () => game.sim.sky === k, go: () => game.sim.change(k) })));
-      title("Raids"); grid([{ name: "Start a raid now", go: () => { game.peace = false; game.sim.nextRaid = 0; } }, { name: "Raids on", on: () => !game.peace, go: () => { game.peace = false; } }, { name: "Raids off", on: () => game.peace, go: () => { game.peace = true; } }, { name: "Remove enemy fighters", go: () => { for (const e of game.sim.list(e => e.team === ENEMY && isUnit(e) && e.kind !== "gatherer")) game.sim.ents.delete(e.id); } }]);
-      title("Land and time"); grid([{ name: "Show the whole map", go: () => { game.sim.seen.fill(1); } }, { name: "Jump half a day", go: () => { game.sim.t += K.dayLength / 2; } }, { name: "Grow all plants", go: () => { for (const e of game.sim.ents.values()) if (e.kind === "tree" || e.kind === "berry") e.progress = 1; } }, { name: "Same world again", go: () => { box.close(); game.restart(game.sim.seed); } }, { name: "New world", go: () => { box.close(); game.restart(); } }]);
+      title("Raids"); grid([{ name: "Start a raid now", go: () => { game.peace = false; game.sim.nextRaid = 0; } }, { name: "Raids on", on: () => !game.peace, go: () => { game.peace = false; } }, { name: "Raids off", on: () => game.peace, go: () => { game.peace = true; } }, { name: "Remove enemy fighters", go: () => { for (const e of game.sim.list(e => rival(e) && isUnit(e) && e.kind !== "gatherer")) game.sim.ents.delete(e.id); } }]);
+      title("Land and time"); grid([{ name: "Show the land here", go: () => { game.sim.reveal(game.view.cx, game.view.cz, 60); } }, { name: "Go to the closest tribe", go: () => { const t = game.sim.closest(fire().x, fire().z); if (!t) return "No tribe is close"; game.sim.reveal(t.x, t.z, 22); game.view.cx = t.x; game.view.cz = t.z; box.close(); } }, { name: "Go home", go: () => { game.view.cx = fire().x; game.view.cz = fire().z; box.close(); } }, { name: "Jump half a day", go: () => { game.sim.t += K.dayLength / 2; } }, { name: "Grow all plants", go: () => { for (const e of game.sim.ents.values()) if (e.kind === "tree" || e.kind === "berry") e.progress = 1; } }, { name: "Same world again", go: () => { box.close(); game.restart(game.sim.seed); } }, { name: "New world", go: () => { box.close(); game.restart(); } }]);
     },
     Tribe() {
       title("Resources"); const r = () => game.sim.res[PLAYER]!; grid([...(["food", "wood", "stone"] as const).map(k => ({ name: `+500 ${k}`, art: k, go: () => { r()[k] += 500; } })), { name: "+500 of all", go: () => { r().food += 500; r().wood += 500; r().stone += 500; } }, { name: "+20 hides, bones", go: () => { const q = game.sim.stuff[PLAYER]!; q.hide += 20; q.bone += 20; } }, { name: "+10 seeds", go: () => { const b = game.sim.bag[PLAYER]!; b.tree += 10; b.berry += 10; } }]);

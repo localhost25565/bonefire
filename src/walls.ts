@@ -1,5 +1,5 @@
 // Planning a wall: set corners, move them, see the price, then build it all at once.
-import { ENEMY, PLAYER, RADIUS, SIZE, type Sim, gateTiles, isBuilding, isWall, line } from "./sim.ts";
+import { PLAYER, RADIUS, SIZE, type Sim, gateTiles, isBuilding, isWall, line } from "./sim.ts";
 import { COST } from "./constants.ts";
 
 export type Point = { x: number; z: number };
@@ -8,7 +8,7 @@ export type Spot = Point & { s: "ok" | "wait" | "there" | "no" | "open" };
 const same = (a?: Point, b?: Point) => !!a && !!b && a.x === b.x && a.z === b.z, tile = (v: number) => Math.max(1, Math.min(SIZE - 2, Math.floor(v))) + .5, far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Which tiles can be walked to from outside, if the planned ring stood? */
-function outside(sim: Sim, from: Point, ring: Set<string>) { const seen = new Uint8Array(SIZE * SIZE), todo: [number, number][] = []; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) todo.push([Math.floor(from.x) + a, Math.floor(from.z) + b]); while (todo.length) { const [i, j] = todo.pop()!; if (i < 1 || j < 1 || i >= SIZE - 1 || j >= SIZE - 1 || seen[j * SIZE + i] || !sim.free(i + .5, j + .5) || ring.has(`${i + .5},${j + .5}`)) continue; seen[j * SIZE + i] = 1; todo.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); } return (x: number, z: number) => !!seen[Math.floor(z) * SIZE + Math.floor(x)]; }
+function outside(sim: Sim, corners: Point[], ring: Set<string>) { const x0 = Math.floor(Math.min(...corners.map(c => c.x))) - 4, z0 = Math.floor(Math.min(...corners.map(c => c.z))) - 4, W = Math.floor(Math.max(...corners.map(c => c.x))) + 5 - x0, H = Math.floor(Math.max(...corners.map(c => c.z))) + 5 - z0, seen = new Uint8Array(W * H), at = (i: number, j: number) => (j - z0) * W + i - x0, todo: [number, number][] = []; for (let i = 0; i < W; i++) todo.push([x0 + i, z0], [x0 + i, z0 + H - 1]); for (let j = 0; j < H; j++) todo.push([x0, z0 + j], [x0 + W - 1, z0 + j]); while (todo.length) { const [i, j] = todo.pop()!; if (i < x0 || j < z0 || i >= x0 + W || j >= z0 + H || seen[at(i, j)] || !sim.free(i + .5, j + .5) || ring.has(`${i + .5},${j + .5}`)) continue; seen[at(i, j)] = 1; todo.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); } return (x: number, z: number) => !!seen[at(Math.floor(x), Math.floor(z))]; }
 
 export class WallPlan {
   corners: Point[] = []; hover?: Point; spots: Spot[] = []; gate?: Point & { turn: boolean; ok: boolean }; private log: Point[][] = [];
@@ -41,7 +41,7 @@ export class WallPlan {
     for (let i = 0; i < Math.max(1, at.length - 1); i++) { const a = at[i], b = at[i + 1] ?? a; if (!a || !b) break; const run = line(a.x, a.z, b.x, b.z).map(([x, z]) => ({ x, z })); sides.push(run); for (const p of run) { const k = `${p.x},${p.z}`; if (!seen.has(k)) { seen.add(k); all.push(p); } } }
     const gates = sim.list(e => e.kind === "gate" && e.team === PLAYER), hasGate = gates.some(g => gateTiles(g.x, g.z, g.turn).some(([x, z]) => seen.has(`${x},${z}`)));
     if (this.closed && !hasGate) {
-      const foe = sim.fire(ENEMY) ?? { x: SIZE / 2, z: SIZE / 2 }; let best = 1e9; const out = outside(sim, foe, seen);
+      const mid = this.corners[0]!, foe = sim.rivals().filter(t => sim.knows(t)).sort((a, b) => far(a, mid) - far(b, mid))[0] ?? sim.fire(PLAYER) ?? mid; let best = 1e9; const out = outside(sim, this.corners, seen);
       for (const run of sides) { const across = run.every(p => p.z === run[0]!.z), down = run.every(p => p.x === run[0]!.x); if ((!across && !down) || run.length < 5) continue; const mid = (run.length - 1) / 2; for (let i = 2; i < run.length - 2; i++) { const p = run[i]!, score = Math.abs(i - mid) * 2 + far(p, foe) * .3; const [a, b] = down ? [1, 0] : [0, 1]; if (score < best && sim.free(p.x + a, p.z + b) && sim.free(p.x - a, p.z - b) && out(p.x + a, p.z + b) !== out(p.x - a, p.z - b) && sim.canBuild("gate", p.x, p.z, down)) { best = score; this.gate = { ...p, turn: down, ok: false }; } } }
       if (this.gate) { const c = COST.gate!; this.gate.ok = wood >= c.wood && res.stone >= c.stone; if (this.gate.ok) wood -= c.wood; }
     }

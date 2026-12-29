@@ -70,7 +70,7 @@ export function hear(events: Event[]) {
     if (e.t === "built" && e.kind === "wall") { play("build", e.x, e.z); continue; } if (e.t === "grow" && e.kind !== "dino") { play("born", e.x, e.z); continue; }
     const own = e.team === 0, beast = e.kind === "dino" || e.kind === "baby";
     if (e.t === "hit") play(e.kind === "fire" ? "burn" : e.by === "dino" && e.species !== "trike" && e.species !== "anky" && e.species !== "para" && e.species !== "boa" ? "claw" : "hit", e.x, e.z, .8); else if (e.t === "die") play(beast ? "beast" : ["hut", "pen", "fire", "tower", "wall", "gate"].includes(e.kind ?? "") ? "crash" : "fall", e.x, e.z);
-    else if (e.t === "steal") { if (own) play("grab", e.x, e.z); } else if (e.t === "save") { if (own) play("safe"); } else if (e.t === "gain") { if (own) play("gain", e.x, e.z, .8); } else if (e.t === "seed" || e.t === "plant") { if (own) play(e.t, e.x, e.z, .8); } else if (e.t === "raid") play("raid"); else if (e.t === "msg") { if (e.text?.startsWith("They")) play("stolen"); } else if (e.t === "hatch" && own) play("hatch"); else play(e.t, e.x, e.z);
+    else if (e.t === "steal") { if (own) play("grab", e.x, e.z); } else if (e.t === "save") { if (own) play("safe"); } else if (e.t === "gain") { if (own) play("gain", e.x, e.z, .8); } else if (e.t === "seed" || e.t === "plant") { if (own) play(e.t, e.x, e.z, .8); } else if (e.t === "raid") play("raid"); else if (e.t === "beat") play("win"); else if (e.t === "msg") { if (e.text?.startsWith("They")) play("stolen"); } else if (e.t === "hatch" && own) play("hatch"); else play(e.t, e.x, e.z);
   }
 }
 
