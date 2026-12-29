@@ -1,0 +1,52 @@
+# Playing
+
+You lead a small tribe around a fire. Gather, hunt, steal eggs from wild nests, tame dinosaurs and beat the other tribes. The land never ends, and the game goes on after you beat a tribe.
+
+**You lose** when your fire goes out, or when fewer than two people are left. Children do not count.
+
+The box at the top left always shows one goal to try next. Click it to look at the place.
+
+The game saves by itself on your device. When you come back, press Continue.
+
+## Controls
+
+| Computer | Phone | What it does |
+| --- | --- | --- |
+| Click | Tap | Select someone |
+| Double-click | Double-tap | Select everyone of that kind on the screen |
+| Right-click | Tap, with someone selected | Give an order |
+| Drag, or W A S D | Drag | Move the map |
+| Shift and drag, or H | Group button | Drag a box around people |
+| Scroll | Pinch | Zoom |
+| Q and E | Twist, or the turn button | Turn the view |
+| Space | | Go back to your fire |
+| Esc | Arrow button | Go back or unselect |
+
+## Buttons
+
+With nobody selected you see **Build**, **Bag** and, with two tamed dinosaurs of the same kind, **Egg**. With people selected you only see what they can do.
+
+| Button | Key | When | What it does |
+| --- | --- | --- | --- |
+| Build | B | Nobody selected | Opens the buildings |
+| Bag | X | Nobody selected | Hides, bones, seeds and things to make |
+| Egg | Z | Two of a kind | Two tamed dinosaurs lay an egg in a pen |
+| Gather | N | Gatherers | They gather what you have least of |
+| Farm | N | Farmers | They work on a farm |
+| Hunt | N | Hunters | They hunt the closest prey you can see, and go on |
+| Explore | N | Scouts | They explore until you tell them to stop |
+| Job | J | People | Changes their job. Not during a raid |
+| Ride, Climb, Get down | V | Dinosaurs or towers | Sends a hunter up or down |
+| Call out | V | A tent with people in it | Sends them back out |
+| Remove | Delete | Buildings | Takes them down and gives half the cost back |
+
+The **Tribe** button (T) at the top has four more:
+
+| Button | Key | What it does |
+| --- | --- | --- |
+| Fighters | F | Selects everyone who fights |
+| Meeting | U | Calls everyone to the fire. Press it again, and they go back to what they were doing |
+| Idle | I | Selects workers with nothing to do |
+| Family | T | Shows the family tree |
+
+The numbers at the top show your people and the room for them. Once you have a pen or a tamed dinosaur, a second counter shows your dinosaurs.

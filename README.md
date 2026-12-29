@@ -4,6 +4,10 @@ A pixel art strategy game about cave people and dinosaurs. Hunt, gather, make be
 
 This is a prototype. It answers one question: **is it fun to steal eggs, tame raptors and raid?** It will be thrown away or rebuilt after that.
 
+## How it works
+
+Every feature is explained in the [guide](docs/README.md). Ideas for later are in the [roadmap](ROADMAP.md).
+
 ## Run it
 
 You need [Bun](https://bun.sh).
