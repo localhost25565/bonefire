@@ -15,7 +15,7 @@ The game saves by itself on your device. When you come back, press Continue.
 | Click | Tap | Select someone |
 | Double-click | Double-tap | Select everyone of that kind on the screen |
 | Right-click | Tap, with someone selected | Give an order |
-| Drag, or W A S D | Drag | Move the map |
+| Drag, W A S D, or the mouse at the edge of the window | Drag | Move the map. You can turn off the edge in Settings |
 | Shift and drag, or H | Group button | Drag a box around people |
 | Scroll | Pinch | Zoom |
 | Q and E | Twist, or the turn button | Turn the view |
