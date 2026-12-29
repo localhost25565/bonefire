@@ -8,7 +8,7 @@ export const DEFAULTS = {
   gatherFood: 1.6, gatherWood: 1.3, gatherStone: 1.0, carry: 10,
   hatchTime: 25, tameTime: 3, tameFood: 20, babyStays: 80, growTime: 20,
   firstRaid: 480, raidEvery: 200, tribeNear: 112,
-  guardSight: 5.5, guardChase: 15, fireLight: 6.5,
+  seesDanger: 6.5, runs: 1.2, guardSight: 5.5, guardChase: 15, fireLight: 6.5,
   familyTime: 5, childGrow: 25, breedTime: 6,
   perTent: 4, perPen: 4, tribeTrain: 36, tribeGrow: 120, tribeEgg: 420,
   dayLength: 600, sunLasts: 240, rainLasts: 90,
