@@ -11,7 +11,7 @@
 
 ## Seeds
 
-Cutting down trees and picking berries gives seeds. Open the bag, choose a seed, and click the ground. A tree takes about 5 minutes to grow and a bush about 4. Rain and a farmer nearby each make them faster, and snow stops them.
+Cutting down trees and picking berries gives seeds. Open the bag, choose a seed, and click the ground. A tree takes about 5 minutes to grow and a bush about 4. Rain, a farmer nearby and a tamed Arthropleura nearby each make them faster, and snow stops them.
 
 ## Things to make
 

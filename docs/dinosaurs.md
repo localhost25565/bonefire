@@ -16,9 +16,9 @@ An empty nest without parents falls apart after a while, and grass grows back ov
 
 | Land | Nests you find there |
 | --- | --- |
-| Dry plains | Gallimimus, Triceratops, Ankylosaurus |
+| Dry plains | Gallimimus, Triceratops, Ankylosaurus, Stegosaurus |
 | Green valley | Parasaurolophus, Triceratops, Ankylosaurus |
-| Deep jungle | Utahraptor, Therizinosaurus, Ankylosaurus |
+| Deep jungle | Utahraptor, Therizinosaurus, Ankylosaurus, Arthropleura |
 | Close to water | Often Parasaurolophus or Pteranodon, and sometimes Titanoboa |
 
 About one nest in seven belongs to a kind from somewhere else, and two Utahraptor nests are always close to your first camp. T. rex can live in any land. When a nest has two parents, one sometimes goes out to eat while the other stays with the eggs.
@@ -35,6 +35,7 @@ When one is attacked, others of its kind within about 10 steps react:
 | Utahraptor | Fast attacks | Help | Yes |
 | Triceratops | Breaking walls and tents | Help | Yes |
 | Ankylosaurus | Guarding. It takes half damage | Help | Yes |
+| Stegosaurus | Fighting groups. Its tail also hits everyone close to it, half as hard | Help | Yes |
 | Therizinosaurus | Cutting wood | Help | Yes |
 | T. rex | Fighting. It is the strongest | Help | Yes |
 | Titanoboa | Swimming, and holding its prey | Help | No |
@@ -44,6 +45,7 @@ When one is attacked, others of its kind within about 10 steps react:
 | Gallimimus | Speed, and stealing eggs | Run away | Yes |
 | Parasaurolophus | Carrying berries, and hearing raids early | Run away | Yes |
 | Pteranodon | Flying over water and walls | Run away | No |
+| Arthropleura | Making plants grow. It is a giant millipede with hard plates, and takes 40% less damage | Run away | No |
 | Dryosaurus | Nothing. It is easy prey, and cannot be tamed | Run away | No |
 
 Click a wild dinosaur to see this in the game.
@@ -55,6 +57,8 @@ They do these on their own when they have nothing else to do. If you send one so
 | Dinosaur | Button | What it does |
 | --- | --- | --- |
 | Triceratops | Guard | Watches the whole camp and charges raiders. The first hit of a charge is 2.5 times as hard |
+| Stegosaurus | Guard | Watches the whole camp and goes after raiders, but does not charge |
+| Arthropleura | Feed soil | Crawls around a farm, or young plants if you have no farm. Everything close to it grows 1.5 times as fast. This works together with rain and farmers |
 | Ankylosaurus | Block | Stands at the edge of camp, on the side of the closest tribe or raider. Raiders who come close have to fight it first |
 | Parasaurolophus | Carry | Walks with two or more people who gather far from the fire, takes what they have, and brings home up to about 60 at a time. Otherwise it gathers berries |
 | Utahraptor | Hunt | Joins your hunters when they hunt an animal, but not a T. rex or Titanoboa |

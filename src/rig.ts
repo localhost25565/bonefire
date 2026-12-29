@@ -64,6 +64,12 @@ export function poseWolf(b: Bones, m: Motion) {
     const Q = sin(f + PI * .95 + ph), V = max(0, cos(f + PI * .95 + ph)); set(b["arm" + n], (.68 * Q - .05 - .15 * V) * w + .3 * u + (.75 + .15 * k) * hit); set(b["fore" + n], (.05 + .95 * V) * w - .35 * u + .3 * hit); set(b["paw" + n], -.95 * V * w - .4 * hit);
   }
 }
+/** A millipede: the body bends in a slow wave, and the legs ripple from the back to the front. It lifts its front to strike. */
+export function poseMillipede(b: Bones, m: Motion) {
+  const w = m.move, f = m.phase, t = m.t + m.id * 2.1, rest = 1 - w, hit = m.since < .5 ? 1 - soft(.1, .5, m.since) : 0, u = soft(0, 1, m.wind) * (1 - hit), look = glance(m.t, m.id, 2.6) * rest;
+  for (let i = 0; b["s" + i] || i === 6; i++) { const front = i < 6; if (i !== 6) set(b["s" + i], front && i < 4 ? .16 * u - .05 * hit + m.flinch * .1 : 0, (front ? -1 : 1) * (.11 * sin(f * .35 + i * .6) * w + .07 * sin(t * .35 + i * .5) * rest) + (front ? look * .06 : 0)); for (const [n, g] of [["L", -1], ["R", 1]] as const) { const p = f * 1.3 + i * .85 + (g < 0 ? .5 : 0); set(b[`leg${i}${n}`], 0, .42 * sin(p) * w * g, -g * (.32 * max(0, cos(p)) * w + (i < 3 ? .3 * u : 0) + .03 * sin(t * 2 + i) * rest)); } }
+  b.hips!.position.x = .4 * hit - .15 * u; set(b.head, .12 * u - .2 * hit + .05 * sin(t * 1.4) * rest, look * .35);
+}
 /** Every other dinosaur. Each one is a mix of a few habits: walks on four legs, swings its tail, bites, or claws. */
 export type Habit = "ram" | "peck" | "tail" | "bite" | "claw";
 export function poseDino(b: Bones, m: Motion, habit: Habit) {

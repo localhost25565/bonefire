@@ -100,7 +100,7 @@ const NAMES = [["Brog", "Tarn", "Oruk", "Dak", "Kesh", "Garo", "Ruk", "Toma", "V
 export const RADIUS: Record<Kind, number> = { gatherer: .4, hunter: .4, farmer: .4, scout: .4, fisher: .4, guard: .4, shaman: .4, dino: .7, baby: .3, child: .3, tree: .6, berry: .7, rock: .9, fire: 1.1, hut: 1.9, pen: 2.2, wall: .5, gate: .9, farm: 1.8, tower: 1.2, carcass: .5, nest: .9, egg: .3 };
 const GIVES: Partial<Record<Kind, Res>> = { tree: "wood", berry: "food", rock: "stone", farm: "food", carcass: "food" };
 /** Meat is for people. The rest depends on who is asked. */
-const BRED: Species[] = ["trike", "galli", "para", "anky", "theri", "ptera"];
+const BRED: Species[] = ["trike", "galli", "para", "anky", "theri", "ptera", "stego", "arthro"];
 const can = (e: Ent, o: Ent) => o.kind === "carcass" ? e.kind !== "dino" : gives(e, GIVES[o.kind]);
 /** Can this one be gathered from? Saplings must grow first, and a farm feeds only its own tribe. */
 const ripe = (e: Ent, team: number) => !!GIVES[e.kind] && e.progress >= 1 && (e.kind !== "farm" || e.team === team);
@@ -115,7 +115,7 @@ const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.
 const builds = (e: Ent, k: Kind) => e.kind === "gatherer" || (e.kind === "farmer" && k === "farm");
 
 export class Sim {
-  #farmers: Ent[] = [];
+  #farmers: Ent[] = []; #diggers: Ent[] = [];
   t = 0; ents = new Map<number, Ent>(); events: Event[] = []; over: "" | "lose" = ""; why: "fire" | "people" = "fire";
   /** The land that has been made so far. */ land: Land = "valley"; private pieces = new Map<number, Piece>(); private quick: (Piece | undefined)[] = []; private earth: Earth; private oldLand?: Land;
   /** Where the player is looking, so that place is awake too. */ eye = { x: HOME, z: HOME, r: 0 }; private look = 0; private hearths: Record<number, number> = {};
@@ -426,12 +426,12 @@ export class Sim {
 
   // ---- one step of time
   step() {
-    if (this.over) return; this.t += TICK; this.#farmers = this.list(e => e.kind === "farmer");
+    if (this.over) return; this.t += TICK; this.#farmers = this.list(e => e.kind === "farmer"); this.#diggers = this.list(e => e.kind === "dino" && e.species === "arthro" && e.team !== WILD);
     for (const e of [...this.ents.values()]) { if (!this.ents.has(e.id)) continue; e.age += TICK; if (isUnit(e)) this.unit(e); else if (isBuilding(e)) this.building(e); else if ((e.kind === "tree" || e.kind === "berry") && e.progress < 1) e.progress = Math.min(1, e.progress + TICK / (e.kind === "tree" ? K.treeGrow : K.berryGrow) * this.growth(e)); else if (e.kind === "carcass" && e.progress < 1) e.progress = Math.min(1, e.progress + TICK / K.bodyFades); /* the body goes first, then the meat is there */ else if (e.kind === "carcass" && e.age > K.meatStays) this.remove(e); }
     this.spread(); this.tribe(); this.weather(); this.herds(); this.craft(); if ((this.look -= TICK) <= 0) { this.look = .4; this.alarm(); this.watch(); this.holdBack(); this.shelter(); this.together(); this.decay(); this.lovers(); this.tend(); this.explore(); } if (this.plots.length && !this.list(e => e.team === PLAYER && e.order === "plant").length) this.plots = [];
   }
-  /** How fast plants grow: twice as fast in the rain, not at all in the snow. A farmer close by makes them grow twice as fast. */
-  private growth(e: Ent) { return (1 + this.rain) * (1 - this.snow) * (this.#farmers.some(f => dist(f, e) < K.farmerSees) ? 2 : 1); }
+  /** How fast plants grow: twice as fast in the rain, not at all in the snow. A farmer close by makes them grow twice as fast, and an Arthropleura helps too. */
+  private growth(e: Ent) { return (1 + this.rain) * (1 - this.snow) * (this.#farmers.some(f => dist(f, e) < K.farmerSees) ? 2 : 1) * (this.#diggers.some(f => dist(f, e) < K.farmerSees) ? K.soilHelps : 1); }
   private nextSky(): Sky { return this.t < 600 || this.rand() < { valley: .5, plains: .45, jungle: .85 }[this.land] ? "rain" : "snow"; }
   /** Your shaman, if you have one. There is never more than one. */
   shaman() { return this.list(e => e.team === PLAYER && e.kind === "shaman")[0]; }
@@ -600,13 +600,13 @@ export class Sim {
       case "attack": {
         if (!t || !this.foe(e, t)) { e.wind = 0; const c = e.kind === "hunter" && e.team === PLAYER && !this.nearest(e, 10, o => this.foe(e, o) && isUnit(o) && (o.team !== WILD || o.order === "attack")) && this.nearest(e, 9, o => o.kind === "carcass"); return c ? this.order(e, "gather", c.id) : this.idle(e); } // after a hunt, the meat comes home too
         if (e.kind === "guard" && e.auto && dist(e, e.post ?? own ?? e) > K.guardReach + 4) { e.wind = 0; return this.idle(e); } // the camp comes first
-        if (((this.watches(e) && rival(t)) || this.jumps(e)) && isUnit(t) && dist(e, t) > (this.jumps(e) ? 3 : 5) && !e.rush && this.t - (e.rushed ?? -99) > 8) { e.rush = true; e.rushed = this.t; }
+        if (((this.watches(e) && e.species === "trike" && rival(t)) || this.jumps(e)) && isUnit(t) && dist(e, t) > (this.jumps(e) ? 3 : 5) && !e.rush && this.t - (e.rushed ?? -99) > 8) { e.rush = true; e.rushed = this.t; }
         if (e.auto && dist(e, { x: e.goalX, z: e.goalZ }) > (this.watches(e) ? 26 : e.kind === "dino" && (e.species === "raptor" || e.species === "smilodon") ? 34 : 14)) return this.idle(e); this.fight(e, t); return;
       }
     }
   }
   /** Triceratops guards the camp, unless you sent it somewhere or someone rides it. */
-  private watches(e: Ent) { return e.team === PLAYER && e.kind === "dino" && e.species === "trike" && !e.post && !e.rider; }
+  private watches(e: Ent) { return e.team === PLAYER && e.kind === "dino" && (e.species === "trike" || e.species === "stego") && !e.post && !e.rider; }
   /** What a shaman taught them, or their parents. 1 is normal. */
   private skill(e: Ent) { return 1 + (this.people[e.who]?.skill ?? 0); }
   /** Goes to whoever is hurt near the fire, and heals them slowly. */
@@ -624,6 +624,10 @@ export class Sim {
   private duty(e: Ent, own: Ent) {
     if (e.species === "para" && (e.load || this.helpers(own).length > 1)) { this.order(e, "haul"); return true; }
     if (e.species === "ptera" && e.work > K.idleWork && this.night < .3 && !this.raided && e.hp > e.max * .6) { this.order(e, "explore"); e.back = 0; return true; } // it rests at night
+    if (e.species === "arthro") { // crawls around a farm, or else around young plants
+      const all = this.list(o => (o.kind === "farm" && o.team === e.team && o.progress >= 1) || ((o.kind === "tree" || o.kind === "berry") && o.progress < 1 && dist(o, own) < 20)), taken = (o: Ent) => this.#diggers.some(q => q.id < e.id && q.team === e.team && q.target === o.id), at = all.filter(o => !taken(o)).sort((a, b) => +(b.kind === "farm") - +(a.kind === "farm") || dist(a, own) - dist(b, own))[0]; if (!at) return false; e.target = at.id;
+      if (e.path.length) { this.walk(e); return true; } e.moving = false; if (dist(e, at) > 4 ? this.rand() < TICK * 2 : this.rand() < TICK * .15) { const a = this.rr(0, 6.28), x = at.x + Math.cos(a) * 2.8, z = at.z + Math.sin(a) * 2.8; if (this.free(x, z, e.team)) e.path = this.route(e, x, z, .5); } return true;
+    }
     if (e.species === "anky") { // stands at the edge of the camp, on the side the danger comes from
       const foe = this.nearest(own, 40, o => rival(o) && isUnit(o) && o.order !== "idle"), far = foe ?? this.rivals().sort((a, b) => dist(a, own) - dist(b, own))[0]; if (!far) return false;
       const n = this.list(o => o.team === e.team && o.kind === "dino" && o.species === "anky" && o.id < e.id).length, a = Math.atan2(far.z - own.z, far.x - own.x) + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * .35;
@@ -721,7 +725,7 @@ export class Sim {
   private find(e: Ent) {
     if (this.rand() > K.findChance) return false; const r = this.rand(), n = 5 + (this.rand() * 3 | 0) * 5, name = this.people[e.who]?.name ?? "Your scout"; let what = "";
     if (r < .45) { e.carry = r < .15 ? "food" : r < .3 ? "wood" : "stone"; e.amount = n; what = `${n} ${e.carry}`; } else if (r < .62) { e.pack = { hide: 0, bone: 0, tree: 1 }; what = "a tree seed"; } else if (r < .77) { e.pack = { hide: 0, bone: 0, berry: 1 }; what = "a berry seed"; } else if (r < .87) { e.pack = { hide: 1, bone: 0 }; what = "a hide"; } else if (r < .97) { e.pack = { hide: 0, bone: 1 }; what = "a bone"; }
-    else { const s = (["raptor", "trike", "galli", "para", "anky", "theri", "ptera"] as const)[this.rand() * 7 | 0]!; e.held = { left: 0, species: s }; e.hasEgg = true; what = `a lost ${DINO[s].name} egg`; }
+    else { const s = (["raptor", ...BRED] as const)[this.rand() * (BRED.length + 1) | 0]!; e.held = { left: 0, species: s }; e.hasEgg = true; what = `a lost ${DINO[s].name} egg`; }
     if (e.team === PLAYER) this.events.push({ t: "msg", x: e.x, z: e.z, text: `${name} found ${what}` }); return true;
   }
   /** On a saddle or a tower: goes along, and throws spears at whatever comes near. */
@@ -738,7 +742,7 @@ export class Sim {
     if (e.wind > 0) { // the hit lands at the end of the wind-up, when the picture shows it
       e.moving = false; e.dir = Math.atan2(t.z - e.z, t.x - e.x); e.wind -= TICK; if (e.wind > 0) return; e.wind = 0; e.cool = K.attackEvery - K.windUp;
       const rush = e.rush ? 2.5 : 1; e.rush = undefined; if (dist(e, t) > reach + 1.2) return; const D = DINO[e.species], beast = e.kind === "dino", d = rush * (beast ? D.power * (e.team === WILD ? K.wildPower : 1) * e.genes.size * (D.winter ? 1 + .25 * this.snow : 1) * (e.team === PLAYER && this.trophies.includes("rex") ? 1.1 : 1) : this.power(e)) * (isWall(t) ? beast ? D.wall : .4 : (t.kind === "hut" || t.kind === "tower") && beast && D.wall > 1 ? 2 : 1);
-      if (spears(e)) this.events.push({ t: "throw", x: e.x, z: e.z, x2: t.x, z2: t.z }); this.hurt(t, d, e); if (beast && D.swims && t.hp > 0 && isUnit(t) && !flies(t) && radius(t) < 1.1) { if (t.stuck <= 0) this.events.push({ t: "hold", x: t.x, z: t.z, team: t.team, text: t.team === PLAYER ? `Titanoboa is holding ${this.people[t.who]?.name ?? `your ${DINO[t.species].name}`}! Attack it` : undefined }); t.stuck = 1.4; } // held until it dies or lets go
+      if (spears(e)) this.events.push({ t: "throw", x: e.x, z: e.z, x2: t.x, z2: t.z }); this.hurt(t, d, e); if (beast && D.sweeps) for (const o of this.list(o => o !== t && isUnit(o) && !o.on && !flies(o) && this.foe(e, o) && dist(e, o) < reach + radius(o))) this.hurt(o, d / 2, e); if (beast && D.swims && t.hp > 0 && isUnit(t) && !flies(t) && radius(t) < 1.1) { if (t.stuck <= 0) this.events.push({ t: "hold", x: t.x, z: t.z, team: t.team, text: t.team === PLAYER ? `Titanoboa is holding ${this.people[t.who]?.name ?? `your ${DINO[t.species].name}`}! Attack it` : undefined }); t.stuck = 1.4; } // held until it dies or lets go
       if (t.spikes === 1 && !spears(e) && !flies(e)) this.hurt(e, K.spikeHurts); return; // whoever hits spikes up close gets hurt
     }
     if (!this.approach(e, t, reach)) { if (!isWall(t)) this.breakIn(e); } else if (e.cool <= 0) e.wind = K.windUp;
