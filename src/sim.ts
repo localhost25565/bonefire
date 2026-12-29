@@ -383,7 +383,7 @@ export class Sim {
   step() {
     if (this.over) return; this.t += TICK; this.#farmers = this.list(e => e.kind === "farmer");
     for (const e of [...this.ents.values()]) { if (!this.ents.has(e.id)) continue; e.age += TICK; if (isUnit(e)) this.unit(e); else if (isBuilding(e)) this.building(e); else if ((e.kind === "tree" || e.kind === "berry") && e.progress < 1) e.progress = Math.min(1, e.progress + TICK / (e.kind === "tree" ? K.treeGrow : K.berryGrow) * this.growth(e)); else if (e.kind === "carcass" && e.progress < 1) e.progress = Math.min(1, e.progress + TICK / K.bodyFades); /* the body goes first, then the meat is there */ else if (e.kind === "carcass" && e.age > K.meatStays) this.remove(e); }
-    this.spread(); this.tribe(); this.weather(); this.herds(); this.craft(); if ((this.look -= TICK) <= 0) { this.look = .4; this.watch(); this.shelter(); this.together(); this.decay(); this.lovers(); this.tend(); this.explore(); } if (this.plots.length && !this.list(e => e.team === PLAYER && e.order === "plant").length) this.plots = [];
+    this.spread(); this.tribe(); this.weather(); this.herds(); this.craft(); if ((this.look -= TICK) <= 0) { this.look = .4; this.watch(); this.holdBack(); this.shelter(); this.together(); this.decay(); this.lovers(); this.tend(); this.explore(); } if (this.plots.length && !this.list(e => e.team === PLAYER && e.order === "plant").length) this.plots = [];
   }
   /** How fast plants grow: twice as fast in the rain, not at all in the snow. A farmer close by makes them grow twice as fast. */
   private growth(e: Ent) { return (1 + this.rain) * (1 - this.snow) * (this.#farmers.some(f => dist(f, e) < K.farmerSees) ? 2 : 1); }
@@ -438,7 +438,7 @@ export class Sim {
     const u = this.list(e => isUnit(e) && !e.on);
     for (let i = 0; i < u.length; i++) for (let j = i + 1; j < u.length; j++) { const a = u[i]!, b = u[j]!, r = flies(a) !== flies(b) ? 0 : (radius(a) + radius(b)) * .8, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d >= r) continue; const p = (r - d) * .25, nx = d > .01 ? dx / d : Math.cos(a.id), nz = d > .01 ? dz / d : Math.sin(a.id); if (this.free(a.x - nx * p, a.z - nz * p, a.team, swims(a))) { a.x -= nx * p; a.z -= nz * p; } if (this.free(b.x + nx * p, b.z + nz * p, b.team, swims(b))) { b.x += nx * p; b.z += nz * p; } }
   }
-  speed(e: Ent) { const s = e.kind === "dino" ? DINO[e.species].speed : e.kind === "hunter" ? K.hunterSpeed : e.kind === "scout" ? K.scoutSpeed : e.kind === "baby" || e.kind === "child" ? K.babySpeed : K.gathererSpeed; return s * e.genes.quick * (e.rush && e.order === "attack" ? 1.9 : 1) * (e.hasEgg ? .85 : 1) * (e.rider ? 1.1 : 1) * (e.order === "hide" ? K.runs : e.order === "idle" && e.team === PLAYER && e.kind !== "child" && e.kind !== "baby" ? .5 : 1) * (e.kind === "dino" && DINO[e.species].prey && !e.auto ? .35 : e.roams && e.order === "move" && !e.auto ? .45 : 1) * (flies(e) ? 1 : 1 - (e.kind !== "dino" && e.kind !== "baby" && this.made[e.team]?.clothes ? 0 : swims(e) ? .5 : (e.kind === "dino" || e.kind === "baby") && DINO[e.species].winter ? 0 : .2) * this.snow); } // cold slows a snake the most
+  speed(e: Ent) { const s = e.kind === "dino" ? DINO[e.species].speed : e.kind === "hunter" ? K.hunterSpeed : e.kind === "scout" ? K.scoutSpeed : e.kind === "baby" || e.kind === "child" ? K.babySpeed : K.gathererSpeed; return s * e.genes.quick * (e.rush && e.order === "attack" ? 1.9 : 1) * (e.hasEgg ? .85 : 1) * (e.rider ? 1.1 : 1) * (e.order === "hide" ? K.runs : e.order === "idle" && e.team === PLAYER && e.species !== "anky" && e.kind !== "child" && e.kind !== "baby" ? .5 : 1) * (e.kind === "dino" && DINO[e.species].prey && !e.auto ? .35 : e.roams && e.order === "move" && !e.auto ? .45 : 1) * (flies(e) ? 1 : 1 - (e.kind !== "dino" && e.kind !== "baby" && this.made[e.team]?.clothes ? 0 : swims(e) ? .5 : (e.kind === "dino" || e.kind === "baby") && DINO[e.species].winter ? 0 : .2) * this.snow); } // cold slows a snake the most
   private walk(e: Ent) {
     e.moving = false; if (e.stuck > 0) return; let left = this.speed(e) * TICK;
     while (left > 0 && e.path.length) { const [x, z] = e.path[0]!, dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz); if (d < .05) { e.path.shift(); continue; } e.dir = Math.atan2(dz, dx); const s = Math.min(left, d), X = e.x + dx / d * s, Z = e.z + dz / d * s; if (!flies(e) && !this.free(X, Z, e.team, swims(e)) && this.free(e.x, e.z, e.team, swims(e))) { e.path = []; e.repath = 0; break; } e.x = X; e.z = Z; left -= s; e.moving = true; }
@@ -533,9 +533,20 @@ export class Sim {
   }
   /** Triceratops guards the camp, unless you sent it somewhere or someone rides it. */
   private watches(e: Ent) { return e.team === PLAYER && e.kind === "dino" && e.species === "trike" && !e.post && !e.rider; }
+  /** Jobs some dinosaurs do on their own. */
+  private duty(e: Ent, own: Ent) {
+    if (e.species === "anky") { // stands at the edge of the camp, on the side the danger comes from
+      const foe = this.nearest(own, 40, o => rival(o) && isUnit(o) && o.order !== "idle"), far = foe ?? this.rivals().sort((a, b) => dist(a, own) - dist(b, own))[0]; if (!far) return false;
+      const n = this.list(o => o.team === e.team && o.kind === "dino" && o.species === "anky" && o.id < e.id).length, a = Math.atan2(far.z - own.z, far.x - own.x) + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * .35;
+      if (e.path.length) { this.walk(e); return true; } if (this.rand() < TICK * 2) for (const r of [9, 8, 10, 7, 6]) { const x = own.x + Math.cos(a) * r, z = own.z + Math.sin(a) * r; if (dist(e, { x, z }) < 1.6) break; if (this.free(x, z, e.team)) { e.path = this.route(e, x, z, .5); break; } } if (!e.path.length) e.dir = a; return true;
+    }
+    return false;
+  }
+  /** Raiders cannot walk past an Ankylosaurus: they have to fight it first. */
+  private holdBack() { for (const a of this.list(e => e.team === PLAYER && e.kind === "dino" && e.species === "anky" && !e.rider)) for (const o of this.list(o => rival(o) && isUnit(o) && !o.on && !flies(o) && o.order === "attack" && o.target !== a.id && dist(o, a) < K.blocks && this.get(o.target)?.species !== "anky" && this.foe(o, a))) this.order(o, "attack", a.id); }
   /** Nobody just stands around: workers find work, scouts explore, hunters bring in meat, and the rest walk about. Where you sent them, they wait longer first. */
   private leisure(e: Ent, own?: Ent) {
-    if (!own) return; if (e.meet) { if (e.post && dist(e, e.post) > 1.5 && !e.path.length && this.rand() < TICK) e.path = this.route(e, e.post.x, e.post.z, .5); this.walk(e); if (!e.moving) e.dir = Math.atan2(own.z - e.z, own.x - e.x); return; } // everyone looks at the fire
+    if (!own) return; if (e.kind === "dino" && !e.post && !e.rider && this.duty(e, own)) return; if (e.meet) { if (e.post && dist(e, e.post) > 1.5 && !e.path.length && this.rand() < TICK) e.path = this.route(e, e.post.x, e.post.z, .5); this.walk(e); if (!e.moving) e.dir = Math.atan2(own.z - e.z, own.x - e.x); return; } // everyone looks at the fire
     e.work += TICK; if (e.path.length) this.walk(e); const at = e.post ?? own, slow = this.rand() < TICK; // about once a second
     if (slow && e.work > (e.post ? 3 : 1) * K.idleWork) { if (e.kind === "scout") { if (!e.post) { e.hunts = true; e.back = 0; return this.order(e, "explore"); } } else { const o = this.chore(e, own); if (o) { e.free = true; return this.order(e, "gather", o.id); } } }
     if (e.path.length || this.rand() > TICK * .3) return; const a = this.rr(0, 6.28), r = e.post ? this.rr(.5, 2.5) : this.rr(3, 8.5), x = at.x + Math.cos(a) * r, z = at.z + Math.sin(a) * r; if (this.free(x, z, e.team)) e.path = this.route(e, x, z, .5);
