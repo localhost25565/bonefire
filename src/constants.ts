@@ -6,7 +6,7 @@ export const DEFAULTS = {
   hunterRange: 4.6, meleeRange: 1.3,
   windUp: 0.3, attackEvery: 1.1,
   gatherFood: 1.6, gatherWood: 1.3, gatherStone: 1.0, carry: 10,
-  hatchTime: 25, tameTime: 3, tameFood: 20, babyStays: 80, nestFades: 20, kinSight: 10, scaredFor: 5, teamSight: 9, blocks: 6.5, haul: 60, haulFrom: 7, grassBack: 150, growTime: 20,
+  hatchTime: 25, tameTime: 3, tameFood: 20, babyStays: 80, nestFades: 20, kinSight: 10, scaredFor: 5, teamSight: 9, blocks: 6.5, packSight: 26, haul: 60, haulFrom: 7, grassBack: 150, growTime: 20,
   firstRaid: 480, raidEvery: 200, tribeNear: 112,
   idleWork: 12, seesDanger: 6.5, runs: 1.2, guardSight: 5.5, guardChase: 15, fireLight: 6.5,
   familyTime: 5, childChance: .08, childGrow: 25, breedTime: 6,
@@ -43,7 +43,7 @@ export type Species = "raptor" | "trike" | "galli" | "para" | "anky" | "theri" |
 /** r = body radius, long = extra reach, wall = damage to walls and gates, tall = height for labels, leg = hip height. */
 export type Dino = { name: string; job: string; /** What the others nearby do when one of them is hurt. */ kin: "help" | "run"; hp: number; speed: number; power: number; r: number; long: number; wall: number; tall: number; leg: number; guards: number; eggs: number; armor?: number; flies?: boolean; steals?: boolean; swims?: boolean; boss?: boolean; /** At home in the cold, and has pups instead of eggs. */ winter?: boolean; /** Runs away instead of fighting. */ prey?: boolean; /** What it does for your tribe on its own: the name of the button, and what it means. */ work?: [string, string]; /** Strong enough to carry a hunter. */ rides?: boolean; /** What is left after a hunt. */ meat: number; hide: number; bone: number; gives?: "food" | "wood" };
 export const DINO: Record<Species, Dino> = {
-  raptor: { name: "Utahraptor", job: "fast attacker", kin: "help", hp: 100, speed: 5, power: 15, r: .7, long: 0, wall: .4, tall: 2.5, leg: 1.2, guards: 1, eggs: 2, meat: 40, hide: 2, bone: 2, rides: true },
+  raptor: { name: "Utahraptor", work: ["Hunt", "With hunters"], job: "fast attacker", kin: "help", hp: 100, speed: 5, power: 15, r: .7, long: 0, wall: .4, tall: 2.5, leg: 1.2, guards: 1, eggs: 2, meat: 40, hide: 2, bone: 2, rides: true },
   trike: { name: "Triceratops", work: ["Guard", "Charges raiders"], job: "breaks walls and tents", kin: "help", hp: 260, speed: 2.7, power: 17, r: 1.25, long: 1, wall: 4, tall: 3.2, leg: 1.5, guards: 1, eggs: 2, meat: 120, hide: 4, bone: 4, rides: true },
   galli: { name: "Gallimimus", job: "the fastest, and steals eggs", kin: "run", hp: 65, speed: 7, power: 5, r: .6, long: .2, wall: .3, tall: 3, leg: 1.45, guards: 2, eggs: 2, steals: true, meat: 40, hide: 2, bone: 1, rides: true },
   para: { name: "Parasaurolophus", work: ["Carry", "For gatherers"], job: "carries lots of berries and hears raiders early", kin: "run", hp: 170, speed: 3.6, power: 6, r: 1.05, long: .8, wall: .4, tall: 3.3, leg: 1.6, guards: 2, eggs: 2, gives: "food", meat: 100, hide: 4, bone: 3, rides: true },

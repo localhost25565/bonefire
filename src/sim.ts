@@ -418,7 +418,9 @@ export class Sim {
     }
   }
   /** Hunters close to a hunter who is fighting an animal join in. */
-  private together() { const u = this.list(e => e.team === PLAYER && e.kind === "hunter" && !e.on), busy = u.filter(e => e.order === "attack"); for (const e of u) if (e.order === "idle" && !e.meet && !e.post && e.hp > e.max * .35) { const o = busy.find(o => dist(o, e) < K.teamSight && this.get(o.target)?.kind === "dino" && this.foe(e, this.get(o.target)!)); if (o) this.order(e, "attack", o.target, e.x, e.z, true); } }
+  private together() { const u = this.list(e => e.team === PLAYER && e.kind === "hunter" && !e.on), busy = u.filter(e => e.order === "attack"); for (const e of u) if (e.order === "idle" && !e.meet && !e.post && e.hp > e.max * .35) { const o = busy.find(o => dist(o, e) < K.teamSight && this.get(o.target)?.kind === "dino" && this.foe(e, this.get(o.target)!)); if (o) this.order(e, "attack", o.target, e.x, e.z, true); }
+    for (const e of this.list(e => e.team === PLAYER && e.kind === "dino" && e.species === "raptor" && e.order === "idle" && !e.post && !e.rider && !e.hasEgg && e.hp > e.max * .5)) { const o = busy.filter(o => { const t = this.get(o.target); return t?.kind === "dino" && !DINO[t.species].boss && this.foe(e, t) && dist(o, e) < K.packSight; }).sort((a, b) => dist(a, e) - dist(b, e))[0]; if (o) this.order(e, "attack", o.target, e.x, e.z, true); } // a Utahraptor hunts with them, but not a giant
+  }
   /** Small herds wander close to your camp now and then. */
   private herds() {
     this.nextHerd -= TICK; if (this.nextHerd > 0) return; this.nextHerd = K.herdEvery; const f = this.fire(PLAYER); if (f) this.bigHerd(f); if (!f || this.list(e => e.kind === "dino" && e.team === WILD && !!DINO[e.species].prey && dist(e, f) < 45).length > 3) return;
@@ -528,7 +530,7 @@ export class Sim {
       case "attack": {
         if (!t || !this.foe(e, t)) { e.wind = 0; const c = e.kind === "hunter" && e.team === PLAYER && !this.nearest(e, 10, o => this.foe(e, o) && isUnit(o) && (o.team !== WILD || o.order === "attack")) && this.nearest(e, 9, o => o.kind === "carcass"); return c ? this.order(e, "gather", c.id) : this.idle(e); } // after a hunt, the meat comes home too
         if (this.watches(e) && rival(t) && isUnit(t) && dist(e, t) > 5 && !e.rush && this.t - (e.rushed ?? -99) > 8) { e.rush = true; e.rushed = this.t; }
-        if (e.auto && dist(e, { x: e.goalX, z: e.goalZ }) > (this.watches(e) ? 26 : 14)) return this.idle(e); this.fight(e, t); return;
+        if (e.auto && dist(e, { x: e.goalX, z: e.goalZ }) > (this.watches(e) ? 26 : e.kind === "dino" && e.species === "raptor" ? 34 : 14)) return this.idle(e); this.fight(e, t); return;
       }
     }
   }
