@@ -3,6 +3,7 @@
 import { K, COST, BUILD, DINO, MAKE, type Cost, type Item, type Species } from "./constants.ts";
 
 import { CH, Earth, HOME, OLD, OLD_AT, SIZE, WIDE, dice, type Land, type Site } from "./land.ts";
+import { findWay } from "./path.ts";
 
 /** Raise this when an old saved world can no longer be opened. 2 was the last one with a small map: those are moved into the endless land. */
 const SAVE = 3;
@@ -115,6 +116,7 @@ const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.
 const builds = (e: Ent, k: Kind) => e.kind === "gatherer" || (e.kind === "farmer" && k === "farm");
 
 export class Sim {
+  /** Places that could not be reached, even the long way round, and when to try that again. */ #far = new Map<string, number>();
   #farmers: Ent[] = []; #diggers: Ent[] = [];
   t = 0; ents = new Map<number, Ent>(); events: Event[] = []; over: "" | "lose" = ""; why: "fire" | "people" = "fire";
   /** The land that has been made so far. */ land: Land = "valley"; private pieces = new Map<number, Piece>(); private quick: (Piece | undefined)[] = []; private earth: Earth; private oldLand?: Land;
@@ -277,30 +279,17 @@ export class Sim {
   }
   private nest(species: Species, x: number, z: number, guards: number, eggs: number) { const n = this.add("nest", WILD, x, z, { species, eggs: Array.from({ length: eggs }, () => ({ left: 0, species })) }), w = DINO[species].r + .9; for (let g = 0; g < guards; g++) this.add("dino", WILD, x + (g ? w : -w), z + .8, { species, home: n.id }); }
 
-  // ---- finding a way (A*)
+  // ---- finding a way
+  /** The corners of the way to walk. If nobody can get there, it leads as close as they can come. */
   findPath(sx: number, sz: number, gx: number, gz: number, reach: number, team = -9, swim = false): [number, number][] {
     const D = Math.hypot(gx - sx, gz - sz); if (D > 130) { gx = sx + (gx - sx) / D * 110; gz = sz + (gz - sz) / D * 110; reach = 9; } // far away: first most of the way, then look again
-    // only the land around the two ends is searched. x0 and z0 are its corner, S and T its size
-    const M = 34, x0 = Math.max(0, Math.floor(Math.min(sx, gx)) - M), z0 = Math.max(0, Math.floor(Math.min(sz, gz)) - M), S = Math.min(SIZE, Math.floor(Math.max(sx, gx)) + M) - x0, T = Math.min(SIZE, Math.floor(Math.max(sz, gz)) + M) - z0, tile = (n: number) => this.tile(x0 + n % S, z0 + (n / S | 0)), shut = (n: number) => { const g = tile(n); return !!g && !(swim && g === 1); };
-    const g = new Float32Array(S * T).fill(1e9), from = new Int32Array(S * T).fill(-1), s = ((sz | 0) - z0) * S + (sx | 0) - x0, heap: [number, number][] = [];
-    const h = (n: number) => Math.max(0, Math.hypot(x0 + n % S + .5 - gx, z0 + ((n / S) | 0) + .5 - gz) - reach);
-    const push = (f: number, n: number) => { let i = heap.push([f, n]) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p]![0] <= heap[i]![0]) break; [heap[p], heap[i]] = [heap[i]!, heap[p]!]; i = p; } };
-    const pop = () => { const top = heap[0]!, l = heap.pop()!; if (heap.length) { heap[0] = l; for (let i = 0; ;) { let m = i; for (const c of [i * 2 + 1, i * 2 + 2]) if (c < heap.length && heap[c]![0] < heap[m]![0]) m = c; if (m === i) break;[heap[m], heap[i]] = [heap[i]!, heap[m]!]; i = m; } } return top[1]; };
-    g[s] = 0; push(h(s), s); let best = s, bh = h(s); const done = new Uint8Array(S * T);
-    while (heap.length) {
-      const n = pop(); if (done[n]) continue; done[n] = 1; const hn = h(n); if (hn < bh) { bh = hn; best = n; } if (hn <= .001) break;
-      const i = n % S, j = (n / S) | 0;
-      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
-        if (!a && !b) continue; const x = i + a, z = j + b; if (x < 1 || z < 1 || x >= S - 1 || z >= T - 1) continue; const m = z * S + x;
-        if ((shut(m) && tile(m) !== 3 + team) || (a && b && (shut(j * S + x) || shut(z * S + i)))) continue;
-        const c = g[n]! + (a && b ? 1.414 : 1); if (c < g[m]!) { g[m] = c; from[m] = n; push(c + h(m), m); }
-      }
-    }
-    const p: [number, number][] = []; for (let n = best; n !== s && n >= 0; n = from[n]!) p.push([x0 + n % S + .5, z0 + ((n / S) | 0) + .5]);
-    p.reverse(); if (reach < .6 && bh < .6 && this.free(gx, gz, team, swim)) p.push([gx, gz]); return this.smooth(sx, sz, p, team, swim);
+    const loose = (i: number, j: number) => { const g = this.tile(i, j); return g === 0 || (swim && g === 1); }, open = (i: number, j: number) => { const g = this.tile(i, j); return g === 0 || g === 3 + team || (swim && g === 1); };
+    const look = (room: number) => findWay({ sx, sz, gx, gz, reach, room, size: SIZE, open, loose }); let w = look(34);
+    if (w.edge) { const k = `${gx | 0},${gz | 0},${team},${swim}`; if ((this.#far.get(k) ?? 0) <= this.t) { w = look(90); if (w.edge) { if (this.#far.size > 200) this.#far.clear(); this.#far.set(k, this.t + 8); } } } // maybe there is a long way round. If not, do not look that far again for a while
+    const p = w.way; if (w.there && reach < .6 && this.free(gx, gz, team, swim)) p.push([gx, gz]); return this.smooth(sx, sz, p, team, swim);
   }
   private clearLine(x: number, z: number, X: number, Z: number, team: number, swim: boolean) { const d = Math.hypot(X - x, Z - z), n = Math.ceil(d * 4), px = -(Z - z) / (d || 1) * .3, pz = (X - x) / (d || 1) * .3; for (let i = 0; i <= n; i++) { const a = x + (X - x) * i / n, b = z + (Z - z) * i / n; if (!this.free(a + px, b + pz, team, swim) || !this.free(a - px, b - pz, team, swim)) return false; } return true; }
-  private smooth(x: number, z: number, p: [number, number][], team: number, swim: boolean) { const o: [number, number][] = []; let i = 0; while (i < p.length) { let j = Math.min(p.length - 1, i + 12); while (j > i && !this.clearLine(x, z, p[j]![0], p[j]![1], team, swim)) j--; o.push(p[j]!);[x, z] = p[j]!; i = j + 1; } return o; }
+  private smooth(x: number, z: number, p: [number, number][], team: number, swim: boolean) { const o: [number, number][] = []; let i = 0; while (i < p.length) { let j = Math.min(p.length - 1, i + 60); while (j > i && !this.clearLine(x, z, p[j]![0], p[j]![1], team, swim)) j -= j - i > 16 ? 4 : 1; o.push(p[j]!);[x, z] = p[j]!; i = j + 1; } return o; }
 
   private route(e: Ent, x: number, z: number, reach: number) { if (!flies(e)) return this.findPath(e.x, e.z, x, z, reach, e.team, swims(e)); const d = Math.hypot(x - e.x, z - e.z), f = Math.max(0, d - reach) / (d || 1); return d > reach ? [[e.x + (x - e.x) * f, e.z + (z - e.z) * f]] as [number, number][] : []; }
 
@@ -504,7 +493,7 @@ export class Sim {
   speed(e: Ent) { const s = e.kind === "dino" ? DINO[e.species].speed : e.kind === "hunter" ? K.hunterSpeed : e.kind === "scout" ? K.scoutSpeed : e.kind === "baby" || e.kind === "child" ? K.babySpeed : K.gathererSpeed; return s * e.genes.quick * (e.kind === "scout" ? this.skill(e) : 1) * (e.rush && e.order === "attack" ? 1.9 : 1) * (e.hasEgg ? .85 : 1) * (e.rider ? 1.1 : 1) * (e.order === "hide" ? K.runs : e.order === "idle" && e.team === PLAYER && e.species !== "anky" && e.kind !== "child" && e.kind !== "baby" ? .5 : 1) * (e.kind === "dino" && DINO[e.species].prey && !e.auto ? .35 : e.roams && e.order === "move" && !e.auto ? .45 : 1) * (flies(e) ? 1 : 1 - (e.kind !== "dino" && e.kind !== "baby" && this.made[e.team]?.clothes ? 0 : swims(e) ? .5 : (e.kind === "dino" || e.kind === "baby") && DINO[e.species].winter ? 0 : .2) * this.snow); } // cold slows a snake the most
   private walk(e: Ent) {
     e.moving = false; if (e.stuck > 0) return; let left = this.speed(e) * TICK;
-    while (left > 0 && e.path.length) { const [x, z] = e.path[0]!, dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz); if (d < .05) { e.path.shift(); continue; } e.dir = Math.atan2(dz, dx); const s = Math.min(left, d), X = e.x + dx / d * s, Z = e.z + dz / d * s; if (!flies(e) && !this.free(X, Z, e.team, swims(e)) && this.free(e.x, e.z, e.team, swims(e))) { e.path = []; e.repath = 0; break; } e.x = X; e.z = Z; left -= s; e.moving = true; }
+    while (left > 0 && e.path.length) { const [x, z] = e.path[0]!, dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz); if (d < .05) { e.path.shift(); continue; } e.dir = Math.atan2(dz, dx); const s = Math.min(left, d), X = e.x + dx / d * s, Z = e.z + dz / d * s; if (!flies(e) && !this.free(X, Z, e.team, swims(e)) && this.free(e.x, e.z, e.team, swims(e))) { e.path = e.order === "move" ? this.route(e, e.goalX, e.goalZ, .5) : []; e.repath = 0; break; } e.x = X; e.z = Z; left -= s; e.moving = true; }
   }
   /** Walk until within reach of the target. True once there. */
   private approach(e: Ent, t: Ent, reach: number) {

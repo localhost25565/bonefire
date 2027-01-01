@@ -16,6 +16,7 @@ bun run build
 | File | What it does |
 | --- | --- |
 | `src/sim.ts` | All the rules. It knows nothing about pictures or buttons, and runs 20 steps a second |
+| `src/path.ts` | Finds the way around water, trees and walls |
 | `src/constants.ts` | Every number, cost and species |
 | `src/land.ts` | Makes the land, rivers, nests and tribes |
 | `src/view.ts` | Draws the world |
