@@ -24,12 +24,12 @@ The game saves by itself on your device. When you come back, press Continue.
 
 ## Buttons
 
-With nobody selected you see **Build**, **Bag** and, with two tamed dinosaurs of the same kind, **Egg**. With people selected you only see what they can do.
+With nobody selected you see **Build**, **Bag** and, with two tamed dinosaurs of the same kind, **Egg**. With people selected you only see what they can do. When there are more buttons than fit on a phone, scroll them with your finger. The arrow above the buttons goes back or unselects.
 
 | Button | Key | When | What it does |
 | --- | --- | --- | --- |
 | Build | B | Nobody selected | Opens the buildings |
-| Bag | X | Nobody selected | Hides, bones, seeds and things to make |
+| Bag | X | Nobody selected | Three tabs: things to **Make**, seeds to **Plant**, and your **Eggs**. A red number shows what is ready |
 | Egg | Z | Two of a kind | Two tamed dinosaurs lay an egg in a pen |
 | Gather | N | Gatherers | They gather what you have least of |
 | Farm | N | Farmers | They work on a farm |

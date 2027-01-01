@@ -16,13 +16,13 @@
     <div id="stock"><span class="res" data-icon="food"><i>Food</i> <b id="food">0</b></span><span class="res" data-icon="wood"><i>Wood</i> <b id="wood">0</b></span><span class="res" data-icon="stone"><i>Stone</i> <b id="stone">0</b></span></div>
     <button id="tribeBtn" class="res" data-icon="person" aria-pressed="false"><i>Tribe</i> <b id="pop">0/0</b><em id="lazy" hidden></em></button>
     <span id="penBox" class="res" data-icon="yard" hidden><i>Dinosaurs</i> <b id="herd">0/0</b></span>
-    <button id="menuBtn">Menu</button>
+    <button id="menuBtn" aria-label="Menu"><span>Menu</span></button>
   </section>
   <button id="goal" hidden></button>
   <nav id="crew" aria-label="Call a group" hidden><button id="crewBtn" aria-expanded="false" aria-controls="crewList">Groups</button><div id="crewList" hidden></div><button id="crewAdd" hidden>+ Group</button></nav>
   <div id="log" role="status" aria-live="polite"></div>
   <div id="mapBox" hidden><canvas id="map" width="144" height="144" aria-label="Small map. Click to look there."></canvas><p id="sky"></p><button id="groupBtn" data-icon="box" aria-label="Drag to select a group" aria-pressed="false"></button><button id="turnBtn" data-icon="turn" aria-label="Turn the view"></button></div>
-  <section id="bar" aria-label="Actions" hidden><p id="who"></p><div id="acts"></div></section>
+  <section id="bar" aria-label="Actions" hidden><div id="head"><button id="backBtn" data-icon="back" aria-label="Back" hidden></button><p id="who"></p></div><div id="acts"></div></section>
   <dialog id="menu"></dialog>
 </main>
 <script type="module" src="./src/main.ts"></script>
